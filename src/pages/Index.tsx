@@ -2,10 +2,8 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Activity, FileText, Shield, Zap, Users, Clock } from "lucide-react";
 import heroImage from "@/assets/hero-xray.png";
-
 const Index = () => {
-  return (
-    <div className="min-h-screen gradient-hero">
+  return <div className="min-h-screen gradient-hero">
       {/* Navigation */}
       <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-md border-b border-border">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
@@ -74,13 +72,11 @@ const Index = () => {
                 </div>
               </div>
             </div>
-            <div className="relative animate-fade-in" style={{ animationDelay: '0.3s' }}>
+            <div className="relative animate-fade-in" style={{
+            animationDelay: '0.3s'
+          }}>
               <div className="absolute inset-0 gradient-primary opacity-20 blur-3xl rounded-3xl"></div>
-              <img 
-                src={heroImage} 
-                alt="X-Ray AI Analysis" 
-                className="relative rounded-2xl shadow-2xl w-full animate-float"
-              />
+              <img src={heroImage} alt="X-Ray AI Analysis" className="relative rounded-2xl shadow-2xl w-full animate-float" />
             </div>
           </div>
         </div>
@@ -96,37 +92,28 @@ const Index = () => {
             </p>
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {[
-              {
-                icon: Zap,
-                title: "Phân tích nhanh",
-                description: "AI phân tích hình ảnh X-Ray chỉ trong vài giây với độ chính xác cao",
-                color: "bg-medical-blue-light text-primary"
-              },
-              {
-                icon: FileText,
-                title: "Báo cáo chuyên nghiệp",
-                description: "Tạo báo cáo theo chuẩn y khoa, dễ dàng chỉnh sửa và xuất file",
-                color: "bg-medical-teal-light text-medical-teal"
-              },
-              {
-                icon: Shield,
-                title: "Bảo mật dữ liệu",
-                description: "Mã hóa end-to-end, tuân thủ quy định bảo mật y tế HIPAA",
-                color: "bg-success-light text-success"
-              }
-            ].map((feature, index) => (
-              <div 
-                key={index} 
-                className="group p-8 rounded-2xl bg-card border border-border hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
-              >
+            {[{
+            icon: Zap,
+            title: "Phân tích nhanh",
+            description: "AI phân tích hình ảnh X-Ray chỉ trong vài giây với độ chính xác cao",
+            color: "bg-medical-blue-light text-primary"
+          }, {
+            icon: FileText,
+            title: "Báo cáo chuyên nghiệp",
+            description: "Tạo báo cáo theo chuẩn y khoa, dễ dàng chỉnh sửa và xuất file",
+            color: "bg-medical-teal-light text-medical-teal"
+          }, {
+            icon: Shield,
+            title: "Bảo mật dữ liệu",
+            description: "Mã hóa end-to-end, tuân thủ quy định bảo mật y tế HIPAA",
+            color: "bg-success-light text-success"
+          }].map((feature, index) => <div key={index} className="group p-8 rounded-2xl bg-card border border-border hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
                 <div className={`w-14 h-14 rounded-xl ${feature.color} flex items-center justify-center mb-6`}>
                   <feature.icon className="w-7 h-7" />
                 </div>
                 <h3 className="text-xl font-semibold text-foreground mb-3">{feature.title}</h3>
                 <p className="text-muted-foreground">{feature.description}</p>
-              </div>
-            ))}
+              </div>)}
           </div>
         </div>
       </section>
@@ -141,19 +128,25 @@ const Index = () => {
             </p>
           </div>
           <div className="grid md:grid-cols-3 gap-8">
-            {[
-              { step: "01", title: "Tải ảnh X-Ray", description: "Upload hình ảnh X-Ray từ máy tính hoặc thiết bị di động" },
-              { step: "02", title: "AI phân tích", description: "Hệ thống AI tự động phát hiện và phân tích các bất thường" },
-              { step: "03", title: "Nhận báo cáo", description: "Xem, chỉnh sửa và xuất báo cáo theo định dạng mong muốn" }
-            ].map((item, index) => (
-              <div key={index} className="relative">
+            {[{
+            step: "01",
+            title: "Tải ảnh X-Ray",
+            description: "Upload hình ảnh X-Ray từ máy tính hoặc thiết bị di động"
+          }, {
+            step: "02",
+            title: "AI phân tích",
+            description: "Hệ thống AI tự động phát hiện và phân tích các bất thường"
+          }, {
+            step: "03",
+            title: "Nhận báo cáo",
+            description: "Xem, chỉnh sửa và xuất báo cáo theo định dạng mong muốn"
+          }].map((item, index) => <div key={index} className="relative">
                 <div className="text-8xl font-bold text-primary/10 absolute -top-4 left-0">{item.step}</div>
                 <div className="relative pt-12 pl-4">
                   <h3 className="text-xl font-semibold text-foreground mb-3">{item.title}</h3>
                   <p className="text-muted-foreground">{item.description}</p>
                 </div>
-              </div>
-            ))}
+              </div>)}
           </div>
         </div>
       </section>
@@ -170,11 +163,7 @@ const Index = () => {
               <p className="text-primary-foreground/80 max-w-xl mx-auto">
                 Đăng ký ngay để trải nghiệm công nghệ AI tiên tiến trong chẩn đoán hình ảnh X-Ray
               </p>
-              <Button 
-                size="xl" 
-                className="bg-background text-primary hover:bg-background/90 shadow-xl"
-                asChild
-              >
+              <Button size="xl" className="bg-background text-primary hover:bg-background/90 shadow-xl" asChild>
                 <Link to="/auth?mode=signup">
                   Đăng ký miễn phí
                   <ArrowRight className="w-5 h-5" />
@@ -216,22 +205,11 @@ const Index = () => {
                 <li><a href="#" className="hover:text-background transition-colors">FAQ</a></li>
               </ul>
             </div>
-            <div>
-              <h4 className="font-semibold mb-4">Pháp lý</h4>
-              <ul className="space-y-2 text-muted-foreground text-sm">
-                <li><a href="#" className="hover:text-background transition-colors">Điều khoản</a></li>
-                <li><a href="#" className="hover:text-background transition-colors">Bảo mật</a></li>
-                <li><a href="#" className="hover:text-background transition-colors">HIPAA</a></li>
-              </ul>
-            </div>
+            
           </div>
-          <div className="border-t border-muted-foreground/20 mt-8 pt-8 text-center text-muted-foreground text-sm">
-            © 2024 MedXRay AI. All rights reserved.
-          </div>
+          <div className="border-t border-muted-foreground/20 mt-8 pt-8 text-center text-muted-foreground text-sm">© 2025 MedXRay AI. All rights reserved.</div>
         </div>
       </footer>
-    </div>
-  );
+    </div>;
 };
-
 export default Index;
