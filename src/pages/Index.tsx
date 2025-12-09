@@ -205,7 +205,6 @@ const Index = () => {
                 <li><a href="#" className="hover:text-background transition-colors">FAQ</a></li>
               </ul>
             </div>
-            
           </div>
           <div className="border-t border-muted-foreground/20 mt-8 pt-8 text-center text-muted-foreground text-sm">© 2025 MedXRay AI. All rights reserved.</div>
         </div>

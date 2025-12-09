@@ -39,11 +39,11 @@ export const generateReportPDF = async (report: XRayReport): Promise<void> => {
   
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(24);
-  doc.setFont('helvetica', 'bold');
+  doc.setFont('arial', 'bold');
   doc.text('MedXRay AI', margin, 20);
   
   doc.setFontSize(12);
-  doc.setFont('helvetica', 'normal');
+  doc.setFont('arial', 'normal');
   doc.text('Báo cáo phân tích X-Ray tự động', margin, 32);
 
   yPosition = 55;
@@ -61,7 +61,7 @@ export const generateReportPDF = async (report: XRayReport): Promise<void> => {
   doc.text('Ngày phân tích:', margin + 5, yPosition + 22);
   
   doc.setTextColor(0, 0, 0);
-  doc.setFont('helvetica', 'bold');
+  doc.setFont('arial', 'bold');
   doc.text(report.patientId, margin + 45, yPosition + 10);
   doc.text(new Date(report.date).toLocaleDateString('vi-VN', {
     year: 'numeric',
@@ -73,40 +73,40 @@ export const generateReportPDF = async (report: XRayReport): Promise<void> => {
 
   if (report.anatomical_region) {
     doc.setTextColor(100, 100, 100);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('arial', 'normal');
     doc.text('Vùng giải phẫu:', margin + 100, yPosition + 10);
     doc.setTextColor(0, 0, 0);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('arial', 'bold');
     doc.text(report.anatomical_region, margin + 135, yPosition + 10);
   }
 
   if (report.technical_quality) {
     doc.setTextColor(100, 100, 100);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('arial', 'normal');
     doc.text('Chất lượng phim:', margin + 100, yPosition + 22);
     doc.setTextColor(0, 0, 0);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('arial', 'bold');
     doc.text(report.technical_quality, margin + 140, yPosition + 22);
   }
 
   yPosition += 45;
 
   // Findings Section
-  doc.setFont('helvetica', 'bold');
+  doc.setFont('arial', 'bold');
   doc.setFontSize(14);
   doc.setTextColor(59, 130, 246);
   doc.text('Mô tả hình ảnh', margin, yPosition);
   yPosition += 10;
 
-  doc.setFont('helvetica', 'normal');
+  doc.setFont('arial', 'normal');
   doc.setFontSize(11);
   doc.setTextColor(0, 0, 0);
 
   report.findings.forEach((finding, index) => {
     const bulletPoint = `${index + 1}. `;
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('arial', 'bold');
     doc.text(bulletPoint, margin, yPosition);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('arial', 'normal');
     yPosition = addWrappedText(finding, margin + 10, yPosition, contentWidth - 10);
     yPosition += 3;
   });
@@ -117,12 +117,12 @@ export const generateReportPDF = async (report: XRayReport): Promise<void> => {
   doc.setFillColor(220, 252, 231); // Light green
   doc.roundedRect(margin, yPosition, contentWidth, 35, 3, 3, 'F');
   
-  doc.setFont('helvetica', 'bold');
+  doc.setFont('arial', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(22, 163, 74); // Green
   doc.text('Kết luận', margin + 5, yPosition + 10);
   
-  doc.setFont('helvetica', 'normal');
+  doc.setFont('arial', 'normal');
   doc.setFontSize(11);
   doc.setTextColor(0, 0, 0);
   addWrappedText(report.conclusion, margin + 5, yPosition + 20, contentWidth - 10);
@@ -133,12 +133,12 @@ export const generateReportPDF = async (report: XRayReport): Promise<void> => {
   doc.setFillColor(254, 249, 195); // Light yellow
   doc.roundedRect(margin, yPosition, contentWidth, 35, 3, 3, 'F');
   
-  doc.setFont('helvetica', 'bold');
+  doc.setFont('arial', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(202, 138, 4); // Yellow/Orange
   doc.text('Đề xuất', margin + 5, yPosition + 10);
   
-  doc.setFont('helvetica', 'normal');
+  doc.setFont('arial', 'normal');
   doc.setFontSize(11);
   doc.setTextColor(0, 0, 0);
   addWrappedText(report.recommendation, margin + 5, yPosition + 20, contentWidth - 10);
@@ -159,7 +159,7 @@ export const generateReportPDF = async (report: XRayReport): Promise<void> => {
     doc.setFillColor(...severityConfig.bg);
     doc.roundedRect(margin, yPosition, 80, 20, 3, 3, 'F');
     
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('arial', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(...severityConfig.text);
     doc.text(`Mức độ: ${severityConfig.label}`, margin + 5, yPosition + 13);
@@ -172,7 +172,7 @@ export const generateReportPDF = async (report: XRayReport): Promise<void> => {
   
   doc.setFontSize(9);
   doc.setTextColor(150, 150, 150);
-  doc.setFont('helvetica', 'italic');
+  doc.setFont('arial', 'italic');
   doc.text('Báo cáo này được tạo tự động bởi MedXRay AI.', margin, footerY);
   doc.text('Đây là công cụ hỗ trợ, không thay thế ý kiến bác sĩ.', margin, footerY + 5);
   doc.text(`Trang 1 / 1`, pageWidth - margin - 20, footerY);
