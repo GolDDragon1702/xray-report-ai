@@ -2,11 +2,14 @@ import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { 
   Activity, Upload, FileText, History, Settings, LogOut, 
-  Menu, X, ChevronRight, Image, Loader2, CheckCircle2, AlertCircle 
+  Menu, X, ChevronRight, Image, Loader2, CheckCircle2, AlertCircle, Download
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { generateReportPDF, type XRayReport } from "@/lib/pdf-generator";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -17,6 +20,9 @@ const Dashboard = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisComplete, setAnalysisComplete] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [patientId, setPatientId] = useState("");
+  const [analysisResult, setAnalysisResult] = useState<XRayReport | null>(null);
+  const [isExportingPDF, setIsExportingPDF] = useState(false);
 
   const handleFileSelect = useCallback((file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -30,6 +36,7 @@ const Dashboard = () => {
     setUploadedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
     setAnalysisComplete(false);
+    setAnalysisResult(null);
   }, []);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
@@ -44,19 +51,89 @@ const Dashboard = () => {
     if (file) handleFileSelect(file);
   };
 
+  const fileToBase64 = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = error => reject(error);
+    });
+  };
+
   const handleAnalyze = async () => {
     if (!uploadedFile) return;
     
     setIsAnalyzing(true);
-    // Simulate AI analysis
-    setTimeout(() => {
-      setIsAnalyzing(false);
+    
+    try {
+      const imageBase64 = await fileToBase64(uploadedFile);
+      const generatedPatientId = patientId || `BN-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`;
+      
+      const { data, error } = await supabase.functions.invoke('analyze-xray', {
+        body: { 
+          imageBase64,
+          patientId: generatedPatientId
+        }
+      });
+
+      if (error) {
+        console.error("Error calling analyze-xray:", error);
+        throw new Error(error.message || "Lỗi khi phân tích hình ảnh");
+      }
+
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      setAnalysisResult({
+        patientId: data.patientId || generatedPatientId,
+        date: data.date || new Date().toISOString(),
+        findings: data.findings || [],
+        conclusion: data.conclusion || "Không có kết luận",
+        recommendation: data.recommendation || "Tham khảo ý kiến bác sĩ",
+        severity: data.severity,
+        anatomical_region: data.anatomical_region,
+        technical_quality: data.technical_quality,
+        imagePreviewUrl: previewUrl || undefined
+      });
+      
       setAnalysisComplete(true);
       toast({
         title: "Phân tích hoàn tất!",
-        description: "Báo cáo X-Ray đã được tạo thành công"
+        description: "Báo cáo X-Ray đã được tạo thành công bởi AI"
       });
-    }, 3000);
+    } catch (error) {
+      console.error("Analysis error:", error);
+      toast({
+        title: "Lỗi phân tích",
+        description: error instanceof Error ? error.message : "Không thể phân tích hình ảnh. Vui lòng thử lại.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const handleExportPDF = async () => {
+    if (!analysisResult) return;
+    
+    setIsExportingPDF(true);
+    try {
+      await generateReportPDF(analysisResult);
+      toast({
+        title: "Xuất PDF thành công!",
+        description: "Báo cáo đã được tải xuống"
+      });
+    } catch (error) {
+      console.error("PDF export error:", error);
+      toast({
+        title: "Lỗi xuất PDF",
+        description: "Không thể xuất báo cáo. Vui lòng thử lại.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsExportingPDF(false);
+    }
   };
 
   const handleLogout = () => {
@@ -67,17 +144,24 @@ const Dashboard = () => {
     navigate("/");
   };
 
-  const sampleReport = {
-    patientId: "BN-2024-001",
-    date: new Date().toLocaleDateString('vi-VN'),
-    findings: [
-      "Phổi hai bên thông khí tốt, không thấy hình ảnh thâm nhiễm.",
-      "Bóng tim không to, tỷ lệ tim ngực trong giới hạn bình thường.",
-      "Các xương sườn và xương đòn hai bên bình thường.",
-      "Góc sườn hoành hai bên nhọn, không thấy tràn dịch màng phổi."
-    ],
-    conclusion: "Phim X-Quang ngực thẳng không phát hiện tổn thương bất thường.",
-    recommendation: "Khám lại sau 6 tháng hoặc khi có triệu chứng."
+  const getSeverityColor = (severity?: string) => {
+    switch (severity) {
+      case 'normal': return 'bg-success/10 text-success border-success/20';
+      case 'mild': return 'bg-warning/10 text-warning border-warning/20';
+      case 'moderate': return 'bg-orange-500/10 text-orange-500 border-orange-500/20';
+      case 'severe': return 'bg-destructive/10 text-destructive border-destructive/20';
+      default: return 'bg-muted text-muted-foreground border-muted';
+    }
+  };
+
+  const getSeverityLabel = (severity?: string) => {
+    switch (severity) {
+      case 'normal': return 'Bình thường';
+      case 'mild': return 'Nhẹ';
+      case 'moderate': return 'Trung bình';
+      case 'severe': return 'Nghiêm trọng';
+      default: return 'Không xác định';
+    }
   };
 
   return (
@@ -163,7 +247,7 @@ const Dashboard = () => {
                   {activeTab === 'history' && 'Lịch sử phân tích'}
                 </h1>
                 <p className="text-sm text-muted-foreground hidden sm:block">
-                  {activeTab === 'upload' && 'Tải lên hình ảnh X-Ray để phân tích'}
+                  {activeTab === 'upload' && 'Tải lên hình ảnh X-Ray để phân tích bằng AI'}
                   {activeTab === 'reports' && 'Xem và quản lý các báo cáo'}
                   {activeTab === 'history' && 'Lịch sử các phân tích trước đây'}
                 </p>
@@ -189,10 +273,21 @@ const Dashboard = () => {
                     Hình ảnh X-Ray
                   </CardTitle>
                   <CardDescription>
-                    Kéo thả hoặc chọn file hình ảnh X-Ray để phân tích
+                    Kéo thả hoặc chọn file hình ảnh X-Ray để phân tích bằng AI
                   </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-4">
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground mb-2 block">
+                      Mã bệnh nhân (tùy chọn)
+                    </label>
+                    <Input
+                      placeholder="VD: BN-2024-001"
+                      value={patientId}
+                      onChange={(e) => setPatientId(e.target.value)}
+                    />
+                  </div>
+                  
                   <div
                     onDrop={handleDrop}
                     onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
@@ -220,7 +315,12 @@ const Dashboard = () => {
                           <Button 
                             variant="ghost" 
                             size="sm"
-                            onClick={() => { setUploadedFile(null); setPreviewUrl(null); setAnalysisComplete(false); }}
+                            onClick={() => { 
+                              setUploadedFile(null); 
+                              setPreviewUrl(null); 
+                              setAnalysisComplete(false); 
+                              setAnalysisResult(null);
+                            }}
                           >
                             Xóa
                           </Button>
@@ -247,7 +347,7 @@ const Dashboard = () => {
                   {previewUrl && !analysisComplete && (
                     <Button 
                       variant="hero" 
-                      className="w-full mt-6" 
+                      className="w-full" 
                       size="lg"
                       onClick={handleAnalyze}
                       disabled={isAnalyzing}
@@ -255,7 +355,7 @@ const Dashboard = () => {
                       {isAnalyzing ? (
                         <>
                           <Loader2 className="w-5 h-5 animate-spin" />
-                          Đang phân tích...
+                          Đang phân tích bằng AI...
                         </>
                       ) : (
                         <>
@@ -282,17 +382,31 @@ const Dashboard = () => {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  {analysisComplete ? (
+                  {analysisComplete && analysisResult ? (
                     <div className="space-y-6">
                       <div className="grid grid-cols-2 gap-4 p-4 bg-muted/50 rounded-lg">
                         <div>
                           <p className="text-xs text-muted-foreground">Mã bệnh nhân</p>
-                          <p className="font-medium">{sampleReport.patientId}</p>
+                          <p className="font-medium">{analysisResult.patientId}</p>
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground">Ngày phân tích</p>
-                          <p className="font-medium">{sampleReport.date}</p>
+                          <p className="font-medium">{new Date(analysisResult.date).toLocaleDateString('vi-VN')}</p>
                         </div>
+                        {analysisResult.anatomical_region && (
+                          <div>
+                            <p className="text-xs text-muted-foreground">Vùng giải phẫu</p>
+                            <p className="font-medium">{analysisResult.anatomical_region}</p>
+                          </div>
+                        )}
+                        {analysisResult.severity && (
+                          <div>
+                            <p className="text-xs text-muted-foreground">Mức độ</p>
+                            <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium border ${getSeverityColor(analysisResult.severity)}`}>
+                              {getSeverityLabel(analysisResult.severity)}
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       <div>
@@ -301,7 +415,7 @@ const Dashboard = () => {
                           Mô tả hình ảnh
                         </h4>
                         <ul className="space-y-2">
-                          {sampleReport.findings.map((finding, index) => (
+                          {analysisResult.findings.map((finding, index) => (
                             <li key={index} className="flex items-start gap-2 text-sm">
                               <CheckCircle2 className="w-4 h-4 text-success mt-0.5 flex-shrink-0" />
                               {finding}
@@ -310,23 +424,42 @@ const Dashboard = () => {
                         </ul>
                       </div>
 
-                      <div className="p-4 bg-success-light rounded-lg border border-success/20">
+                      <div className="p-4 bg-success/10 rounded-lg border border-success/20">
                         <h4 className="font-semibold mb-2 text-success">Kết luận</h4>
-                        <p className="text-sm">{sampleReport.conclusion}</p>
+                        <p className="text-sm">{analysisResult.conclusion}</p>
                       </div>
 
-                      <div className="p-4 bg-warning-light rounded-lg border border-warning/20">
+                      <div className="p-4 bg-warning/10 rounded-lg border border-warning/20">
                         <h4 className="font-semibold mb-2 text-warning">Đề xuất</h4>
-                        <p className="text-sm">{sampleReport.recommendation}</p>
+                        <p className="text-sm">{analysisResult.recommendation}</p>
                       </div>
 
                       <div className="flex gap-3">
-                        <Button variant="default" className="flex-1">
-                          <FileText className="w-4 h-4" />
+                        <Button 
+                          variant="default" 
+                          className="flex-1"
+                          onClick={handleExportPDF}
+                          disabled={isExportingPDF}
+                        >
+                          {isExportingPDF ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Download className="w-4 h-4" />
+                          )}
                           Xuất PDF
                         </Button>
-                        <Button variant="outline" className="flex-1">
-                          Chỉnh sửa
+                        <Button 
+                          variant="outline" 
+                          className="flex-1"
+                          onClick={() => {
+                            setUploadedFile(null);
+                            setPreviewUrl(null);
+                            setAnalysisComplete(false);
+                            setAnalysisResult(null);
+                            setPatientId("");
+                          }}
+                        >
+                          Phân tích mới
                         </Button>
                       </div>
                     </div>
@@ -347,22 +480,34 @@ const Dashboard = () => {
 
           {activeTab === 'reports' && (
             <div className="grid gap-4">
-              {[1, 2, 3].map((i) => (
-                <Card key={i} className="hover:shadow-lg transition-shadow cursor-pointer">
+              {analysisResult ? (
+                <Card className="hover:shadow-lg transition-shadow cursor-pointer">
                   <CardContent className="flex items-center justify-between p-6">
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
                         <FileText className="w-6 h-6 text-primary" />
                       </div>
                       <div>
-                        <h3 className="font-medium">Báo cáo BN-2024-00{i}</h3>
-                        <p className="text-sm text-muted-foreground">X-Ray ngực thẳng • {new Date().toLocaleDateString('vi-VN')}</p>
+                        <h3 className="font-medium">Báo cáo {analysisResult.patientId}</h3>
+                        <p className="text-sm text-muted-foreground">
+                          {analysisResult.anatomical_region || 'X-Ray'} • {new Date(analysisResult.date).toLocaleDateString('vi-VN')}
+                        </p>
                       </div>
                     </div>
-                    <ChevronRight className="w-5 h-5 text-muted-foreground" />
+                    <Button variant="outline" size="sm" onClick={handleExportPDF}>
+                      <Download className="w-4 h-4" />
+                      PDF
+                    </Button>
                   </CardContent>
                 </Card>
-              ))}
+              ) : (
+                <Card>
+                  <CardContent className="p-6 text-center">
+                    <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                    <p className="text-muted-foreground">Chưa có báo cáo nào. Hãy phân tích ảnh X-Ray để tạo báo cáo.</p>
+                  </CardContent>
+                </Card>
+              )}
             </div>
           )}
 
