@@ -14,7 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      xray_records: {
+        Row: {
+          analysis_result: Json | null
+          anatomical_region: string | null
+          created_at: string
+          id: string
+          image_path: string | null
+          image_url: string
+          is_sample: boolean | null
+          patient_id: string
+          severity: string | null
+          source_dataset: string | null
+          updated_at: string
+        }
+        Insert: {
+          analysis_result?: Json | null
+          anatomical_region?: string | null
+          created_at?: string
+          id?: string
+          image_path?: string | null
+          image_url: string
+          is_sample?: boolean | null
+          patient_id: string
+          severity?: string | null
+          source_dataset?: string | null
+          updated_at?: string
+        }
+        Update: {
+          analysis_result?: Json | null
+          anatomical_region?: string | null
+          created_at?: string
+          id?: string
+          image_path?: string | null
+          image_url?: string
+          is_sample?: boolean | null
+          patient_id?: string
+          severity?: string | null
+          source_dataset?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

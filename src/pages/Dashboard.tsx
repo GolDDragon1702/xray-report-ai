@@ -1,20 +1,35 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { 
   Activity, Upload, FileText, History, Settings, LogOut, 
-  Menu, X, ChevronRight, Image, Loader2, CheckCircle2, AlertCircle, Download
+  Menu, X, ChevronRight, Image, Loader2, CheckCircle2, AlertCircle, Download,
+  Library, ExternalLink
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { generateReportPDF, type XRayReport } from "@/lib/pdf-generator";
 
+interface SampleXRay {
+  id: string;
+  patient_id: string;
+  image_url: string;
+  anatomical_region: string | null;
+  source_dataset: string | null;
+  analysis_result: {
+    findings: string[];
+    conclusion: string;
+    recommendation: string;
+    severity: string;
+  } | null;
+}
+
 const Dashboard = () => {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState<'upload' | 'reports' | 'history'>('upload');
+  const [activeTab, setActiveTab] = useState<'upload' | 'reports' | 'history' | 'library'>('upload');
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -23,6 +38,48 @@ const Dashboard = () => {
   const [patientId, setPatientId] = useState("");
   const [analysisResult, setAnalysisResult] = useState<XRayReport | null>(null);
   const [isExportingPDF, setIsExportingPDF] = useState(false);
+  
+  // Sample library state
+  const [sampleImages, setSampleImages] = useState<SampleXRay[]>([]);
+  const [isLoadingSamples, setIsLoadingSamples] = useState(false);
+  const [selectedSample, setSelectedSample] = useState<SampleXRay | null>(null);
+
+  // Fetch sample images from database
+  useEffect(() => {
+    const fetchSampleImages = async () => {
+      setIsLoadingSamples(true);
+      try {
+        const { data, error } = await supabase
+          .from('xray_records')
+          .select('*')
+          .eq('is_sample', true)
+          .order('created_at', { ascending: true });
+
+        if (error) {
+          console.error("Error fetching samples:", error);
+          return;
+        }
+
+        // Transform data to match our interface
+        const samples: SampleXRay[] = (data || []).map(item => ({
+          id: item.id,
+          patient_id: item.patient_id,
+          image_url: item.image_url,
+          anatomical_region: item.anatomical_region,
+          source_dataset: item.source_dataset,
+          analysis_result: item.analysis_result as SampleXRay['analysis_result']
+        }));
+
+        setSampleImages(samples);
+      } catch (error) {
+        console.error("Error fetching samples:", error);
+      } finally {
+        setIsLoadingSamples(false);
+      }
+    };
+
+    fetchSampleImages();
+  }, []);
 
   const handleFileSelect = useCallback((file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -37,6 +94,7 @@ const Dashboard = () => {
     setPreviewUrl(URL.createObjectURL(file));
     setAnalysisComplete(false);
     setAnalysisResult(null);
+    setSelectedSample(null);
   }, []);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
@@ -60,13 +118,68 @@ const Dashboard = () => {
     });
   };
 
+  const handleSelectSample = (sample: SampleXRay) => {
+    setSelectedSample(sample);
+    setPreviewUrl(sample.image_url);
+    setPatientId(sample.patient_id);
+    setUploadedFile(null);
+    setAnalysisComplete(false);
+    setAnalysisResult(null);
+    setActiveTab('upload');
+    toast({
+      title: "Đã chọn ảnh mẫu",
+      description: `Ảnh từ ${sample.source_dataset || 'thư viện mẫu'}`
+    });
+  };
+
+  const handleUseSampleResult = (sample: SampleXRay) => {
+    if (!sample.analysis_result) return;
+    
+    setAnalysisResult({
+      patientId: sample.patient_id,
+      date: new Date().toISOString(),
+      findings: sample.analysis_result.findings,
+      conclusion: sample.analysis_result.conclusion,
+      recommendation: sample.analysis_result.recommendation,
+      severity: sample.analysis_result.severity as XRayReport['severity'],
+      anatomical_region: sample.anatomical_region || undefined,
+      imagePreviewUrl: sample.image_url
+    });
+    setAnalysisComplete(true);
+    setPreviewUrl(sample.image_url);
+    setPatientId(sample.patient_id);
+    setActiveTab('upload');
+    
+    toast({
+      title: "Đã tải báo cáo mẫu",
+      description: "Bạn có thể xem và xuất báo cáo này"
+    });
+  };
+
   const handleAnalyze = async () => {
-    if (!uploadedFile) return;
+    if (!uploadedFile && !selectedSample) return;
     
     setIsAnalyzing(true);
     
     try {
-      const imageBase64 = await fileToBase64(uploadedFile);
+      let imageBase64: string;
+      
+      if (uploadedFile) {
+        imageBase64 = await fileToBase64(uploadedFile);
+      } else if (selectedSample) {
+        // For sample images, fetch and convert to base64
+        const response = await fetch(selectedSample.image_url);
+        const blob = await response.blob();
+        imageBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.readAsDataURL(blob);
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = error => reject(error);
+        });
+      } else {
+        throw new Error("Không có hình ảnh để phân tích");
+      }
+      
       const generatedPatientId = patientId || `BN-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`;
       
       const { data, error } = await supabase.functions.invoke('analyze-xray', {
@@ -85,7 +198,7 @@ const Dashboard = () => {
         throw new Error(data.error);
       }
 
-      setAnalysisResult({
+      const result: XRayReport = {
         patientId: data.patientId || generatedPatientId,
         date: data.date || new Date().toISOString(),
         findings: data.findings || [],
@@ -95,7 +208,26 @@ const Dashboard = () => {
         anatomical_region: data.anatomical_region,
         technical_quality: data.technical_quality,
         imagePreviewUrl: previewUrl || undefined
-      });
+      };
+
+      setAnalysisResult(result);
+      
+      // Save to database if it's a user upload (not sample)
+      if (uploadedFile) {
+        await supabase.from('xray_records').insert({
+          patient_id: result.patientId,
+          image_url: previewUrl || '',
+          anatomical_region: result.anatomical_region,
+          severity: result.severity,
+          analysis_result: {
+            findings: result.findings,
+            conclusion: result.conclusion,
+            recommendation: result.recommendation,
+            severity: result.severity
+          },
+          is_sample: false
+        });
+      }
       
       setAnalysisComplete(true);
       toast({
@@ -185,6 +317,7 @@ const Dashboard = () => {
           <nav className="flex-1 p-4 space-y-2">
             {[
               { id: 'upload', icon: Upload, label: 'Tải ảnh X-Ray' },
+              { id: 'library', icon: Library, label: 'Thư viện mẫu' },
               { id: 'reports', icon: FileText, label: 'Báo cáo' },
               { id: 'history', icon: History, label: 'Lịch sử' },
             ].map((item) => (
@@ -243,11 +376,13 @@ const Dashboard = () => {
               <div>
                 <h1 className="font-semibold text-lg">
                   {activeTab === 'upload' && 'Tải ảnh X-Ray'}
+                  {activeTab === 'library' && 'Thư viện mẫu'}
                   {activeTab === 'reports' && 'Báo cáo'}
                   {activeTab === 'history' && 'Lịch sử phân tích'}
                 </h1>
                 <p className="text-sm text-muted-foreground hidden sm:block">
                   {activeTab === 'upload' && 'Tải lên hình ảnh X-Ray để phân tích bằng AI'}
+                  {activeTab === 'library' && 'Hình ảnh X-Ray mẫu từ IU Chest X-Ray Dataset'}
                   {activeTab === 'reports' && 'Xem và quản lý các báo cáo'}
                   {activeTab === 'history' && 'Lịch sử các phân tích trước đây'}
                 </p>
@@ -310,7 +445,7 @@ const Dashboard = () => {
                         <div className="mt-4 flex items-center justify-between">
                           <div className="flex items-center gap-2 text-sm text-muted-foreground">
                             <CheckCircle2 className="w-4 h-4 text-success" />
-                            {uploadedFile?.name}
+                            {uploadedFile?.name || selectedSample?.source_dataset || 'Ảnh mẫu'}
                           </div>
                           <Button 
                             variant="ghost" 
@@ -320,6 +455,7 @@ const Dashboard = () => {
                               setPreviewUrl(null); 
                               setAnalysisComplete(false); 
                               setAnalysisResult(null);
+                              setSelectedSample(null);
                             }}
                           >
                             Xóa
@@ -364,6 +500,19 @@ const Dashboard = () => {
                         </>
                       )}
                     </Button>
+                  )}
+
+                  {!previewUrl && sampleImages.length > 0 && (
+                    <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+                      <p className="text-sm text-muted-foreground mb-2">
+                        💡 Bạn có thể chọn ảnh từ <button 
+                          onClick={() => setActiveTab('library')} 
+                          className="text-primary hover:underline font-medium"
+                        >
+                          Thư viện mẫu
+                        </button> để test hệ thống
+                      </p>
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -457,6 +606,7 @@ const Dashboard = () => {
                             setAnalysisComplete(false);
                             setAnalysisResult(null);
                             setPatientId("");
+                            setSelectedSample(null);
                           }}
                         >
                           Phân tích mới
@@ -473,6 +623,139 @@ const Dashboard = () => {
                       </p>
                     </div>
                   )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {activeTab === 'library' && (
+            <div className="space-y-6">
+              {/* Dataset Info */}
+              <Card className="bg-gradient-to-r from-primary/5 to-medical-teal/5 border-primary/20">
+                <CardContent className="p-6">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                      <Library className="w-6 h-6 text-primary" />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-lg mb-1">IU Chest X-Ray Dataset</h3>
+                      <p className="text-sm text-muted-foreground mb-3">
+                        Bộ dữ liệu công khai từ Indiana University chứa hơn 7,000 hình ảnh X-Ray ngực với báo cáo y khoa đi kèm. 
+                        Các hình ảnh mẫu dưới đây được sử dụng để demo và test hệ thống.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <a 
+                          href="https://openi.nlm.nih.gov/faq#collection"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          OpenI - NLM
+                        </a>
+                        <span className="text-xs text-muted-foreground">•</span>
+                        <span className="text-xs text-muted-foreground">
+                          Nguồn: Indiana University
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Sample Images Grid */}
+              {isLoadingSamples ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                </div>
+              ) : sampleImages.length > 0 ? (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  {sampleImages.map((sample) => (
+                    <Card key={sample.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 group">
+                      <div className="aspect-square bg-muted relative overflow-hidden">
+                        <img 
+                          src={sample.image_url} 
+                          alt={`X-Ray ${sample.patient_id}`}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          loading="lazy"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                      </div>
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-medium text-sm">{sample.patient_id}</span>
+                          {sample.analysis_result?.severity && (
+                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${getSeverityColor(sample.analysis_result.severity)}`}>
+                              {getSeverityLabel(sample.analysis_result.severity)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground mb-3">
+                          {sample.anatomical_region || 'Chest'} • {sample.source_dataset}
+                        </p>
+                        <div className="flex gap-2">
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="flex-1 text-xs"
+                            onClick={() => handleSelectSample(sample)}
+                          >
+                            <Image className="w-3 h-3 mr-1" />
+                            Chọn
+                          </Button>
+                          {sample.analysis_result && (
+                            <Button 
+                              variant="default" 
+                              size="sm" 
+                              className="flex-1 text-xs"
+                              onClick={() => handleUseSampleResult(sample)}
+                            >
+                              <FileText className="w-3 h-3 mr-1" />
+                              Xem BC
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <Card>
+                  <CardContent className="p-6 text-center">
+                    <Library className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                    <p className="text-muted-foreground">Chưa có hình ảnh mẫu nào.</p>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* MIMIC-CXR Info */}
+              <Card className="border-dashed">
+                <CardContent className="p-6">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
+                      <AlertCircle className="w-6 h-6 text-muted-foreground" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1">MIMIC-CXR Dataset</h3>
+                      <p className="text-sm text-muted-foreground mb-2">
+                        Bộ dữ liệu lớn từ MIT với hơn 377,000 hình ảnh X-Ray. Để sử dụng dataset này, bạn cần:
+                      </p>
+                      <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                        <li>Đăng ký tài khoản trên PhysioNet</li>
+                        <li>Hoàn thành khóa học về đạo đức nghiên cứu (CITI)</li>
+                        <li>Được phê duyệt quyền truy cập (credentialed access)</li>
+                      </ul>
+                      <a 
+                        href="https://physionet.org/content/mimic-cxr/2.0.0/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-sm text-primary hover:underline mt-3"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        Xem trên PhysioNet
+                      </a>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             </div>
