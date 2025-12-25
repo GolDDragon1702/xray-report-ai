@@ -11,6 +11,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { generateReportPDF, type XRayReport } from "@/lib/pdf-generator";
+import { AnalysisChatbot } from "@/components/AnalysisChatbot";
 
 interface SampleXRay {
   id: string;
@@ -807,6 +808,24 @@ const Dashboard = () => {
           )}
         </div>
       </main>
+
+      {/* Chatbot */}
+      <AnalysisChatbot
+        analysisResult={analysisResult}
+        patientId={patientId}
+        onExportCustom={(content) => {
+          // Create a simple text file download
+          const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `bao-cao-${patientId || 'xray'}-${Date.now()}.txt`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }}
+      />
     </div>
   );
 };
