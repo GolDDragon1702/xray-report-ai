@@ -12,6 +12,7 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { generateReportPDF, type XRayReport } from "@/lib/pdf-generator";
 import { AnalysisChatbot } from "@/components/AnalysisChatbot";
+import { RadGraphViewer } from "@/components/RadGraphViewer";
 
 interface SampleXRay {
   id: string;
@@ -400,233 +401,267 @@ const Dashboard = () => {
         {/* Content */}
         <div className="p-4 lg:p-8">
           {activeTab === 'upload' && (
-            <div className="grid lg:grid-cols-2 gap-8">
-              {/* Upload Area */}
-              <Card className="overflow-hidden">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Image className="w-5 h-5 text-primary" />
-                    Hình ảnh X-Ray
-                  </CardTitle>
-                  <CardDescription>
-                    Kéo thả hoặc chọn file hình ảnh X-Ray để phân tích bằng AI
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground mb-2 block">
-                      Mã bệnh nhân (tùy chọn)
-                    </label>
-                    <Input
-                      placeholder="VD: BN-2024-001"
-                      value={patientId}
-                      onChange={(e) => setPatientId(e.target.value)}
-                    />
-                  </div>
-                  
-                  <div
-                    onDrop={handleDrop}
-                    onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-                    onDragLeave={() => setIsDragging(false)}
-                    className={`relative border-2 border-dashed rounded-xl transition-all duration-300 ${
-                      isDragging 
-                        ? 'border-primary bg-primary/5' 
-                        : previewUrl 
-                          ? 'border-border bg-muted/30' 
-                          : 'border-muted-foreground/30 hover:border-primary/50'
-                    }`}
-                  >
-                    {previewUrl ? (
-                      <div className="p-4">
-                        <img 
-                          src={previewUrl} 
-                          alt="X-Ray Preview" 
-                          className="w-full h-64 object-contain rounded-lg bg-foreground/5"
-                        />
-                        <div className="mt-4 flex items-center justify-between">
-                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <CheckCircle2 className="w-4 h-4 text-success" />
-                            {uploadedFile?.name || selectedSample?.source_dataset || 'Ảnh mẫu'}
+            <>
+              <div className="grid lg:grid-cols-2 gap-8">
+                {/* Upload Area */}
+                <Card className="overflow-hidden">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Image className="w-5 h-5 text-primary" />
+                      Hình ảnh X-Ray
+                    </CardTitle>
+                    <CardDescription>
+                      Kéo thả hoặc chọn file hình ảnh X-Ray để phân tích bằng AI
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground mb-2 block">
+                        Mã bệnh nhân (tùy chọn)
+                      </label>
+                      <Input
+                        placeholder="VD: BN-2024-001"
+                        value={patientId}
+                        onChange={(e) => setPatientId(e.target.value)}
+                      />
+                    </div>
+                    
+                    <div
+                      onDrop={handleDrop}
+                      onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                      onDragLeave={() => setIsDragging(false)}
+                      className={`relative border-2 border-dashed rounded-xl transition-all duration-300 ${
+                        isDragging 
+                          ? 'border-primary bg-primary/5' 
+                          : previewUrl 
+                            ? 'border-border bg-muted/30' 
+                            : 'border-muted-foreground/30 hover:border-primary/50'
+                      }`}
+                    >
+                      {previewUrl ? (
+                        <div className="p-4">
+                          <img 
+                            src={previewUrl} 
+                            alt="X-Ray Preview" 
+                            className="w-full h-64 object-contain rounded-lg bg-foreground/5"
+                          />
+                          <div className="mt-4 flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                              <CheckCircle2 className="w-4 h-4 text-success" />
+                              {uploadedFile?.name || selectedSample?.source_dataset || 'Ảnh mẫu'}
+                            </div>
+                            <Button 
+                              variant="ghost" 
+                              size="sm"
+                              onClick={() => { 
+                                setUploadedFile(null); 
+                                setPreviewUrl(null); 
+                                setAnalysisComplete(false); 
+                                setAnalysisResult(null);
+                                setSelectedSample(null);
+                              }}
+                            >
+                              Xóa
+                            </Button>
                           </div>
+                        </div>
+                      ) : (
+                        <label className="flex flex-col items-center justify-center py-16 cursor-pointer">
+                          <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+                            <Upload className="w-8 h-8 text-primary" />
+                          </div>
+                          <p className="text-foreground font-medium mb-1">Kéo thả file vào đây</p>
+                          <p className="text-sm text-muted-foreground mb-4">hoặc click để chọn file</p>
+                          <span className="text-xs text-muted-foreground">PNG, JPG, DICOM (Max 10MB)</span>
+                          <input 
+                            type="file" 
+                            accept="image/*"
+                            onChange={handleFileInput}
+                            className="hidden" 
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    {previewUrl && !analysisComplete && (
+                      <Button 
+                        variant="hero" 
+                        className="w-full" 
+                        size="lg"
+                        onClick={handleAnalyze}
+                        disabled={isAnalyzing}
+                      >
+                        {isAnalyzing ? (
+                          <>
+                            <Loader2 className="w-5 h-5 animate-spin" />
+                            Đang phân tích bằng AI...
+                          </>
+                        ) : (
+                          <>
+                            Phân tích bằng AI
+                            <ChevronRight className="w-5 h-5" />
+                          </>
+                        )}
+                      </Button>
+                    )}
+
+                    {!previewUrl && sampleImages.length > 0 && (
+                      <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+                        <p className="text-sm text-muted-foreground mb-2">
+                          💡 Bạn có thể chọn ảnh từ <button 
+                            onClick={() => setActiveTab('library')} 
+                            className="text-primary hover:underline font-medium"
+                          >
+                            Thư viện mẫu
+                          </button> để test hệ thống
+                        </p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Report Preview */}
+                <Card className={`transition-all duration-500 ${analysisComplete ? 'opacity-100' : 'opacity-50'}`}>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <FileText className="w-5 h-5 text-medical-teal" />
+                      Báo cáo kết quả
+                    </CardTitle>
+                    <CardDescription>
+                      {analysisComplete 
+                        ? "Kết quả phân tích từ AI" 
+                        : "Báo cáo sẽ hiển thị sau khi phân tích"}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {analysisComplete && analysisResult ? (
+                      <div className="space-y-6">
+                        <div className="grid grid-cols-2 gap-4 p-4 bg-muted/50 rounded-lg">
+                          <div>
+                            <p className="text-xs text-muted-foreground">Mã bệnh nhân</p>
+                            <p className="font-medium">{analysisResult.patientId}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Ngày phân tích</p>
+                            <p className="font-medium">{new Date(analysisResult.date).toLocaleDateString('vi-VN')}</p>
+                          </div>
+                          {analysisResult.anatomical_region && (
+                            <div>
+                              <p className="text-xs text-muted-foreground">Vùng giải phẫu</p>
+                              <p className="font-medium">{analysisResult.anatomical_region}</p>
+                            </div>
+                          )}
+                          {analysisResult.severity && (
+                            <div>
+                              <p className="text-xs text-muted-foreground">Mức độ</p>
+                              <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium border ${getSeverityColor(analysisResult.severity)}`}>
+                                {getSeverityLabel(analysisResult.severity)}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div>
+                          <h4 className="font-semibold mb-3 flex items-center gap-2">
+                            <AlertCircle className="w-4 h-4 text-primary" />
+                            Mô tả hình ảnh
+                          </h4>
+                          <ul className="space-y-2">
+                            {analysisResult.findings.map((finding, index) => (
+                              <li key={index} className="flex items-start gap-2 text-sm">
+                                <CheckCircle2 className="w-4 h-4 text-success mt-0.5 flex-shrink-0" />
+                                {finding}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="p-4 bg-success/10 rounded-lg border border-success/20">
+                          <h4 className="font-semibold mb-2 text-success">Kết luận</h4>
+                          <p className="text-sm">{analysisResult.conclusion}</p>
+                        </div>
+
+                        <div className="p-4 bg-warning/10 rounded-lg border border-warning/20">
+                          <h4 className="font-semibold mb-2 text-warning">Đề xuất</h4>
+                          <p className="text-sm">{analysisResult.recommendation}</p>
+                        </div>
+
+                        <div className="flex gap-3">
                           <Button 
-                            variant="ghost" 
-                            size="sm"
-                            onClick={() => { 
-                              setUploadedFile(null); 
-                              setPreviewUrl(null); 
-                              setAnalysisComplete(false); 
+                            variant="default" 
+                            className="flex-1"
+                            onClick={handleExportPDF}
+                            disabled={isExportingPDF}
+                          >
+                            {isExportingPDF ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Download className="w-4 h-4" />
+                            )}
+                            Xuất PDF
+                          </Button>
+                          <Button 
+                            variant="outline" 
+                            className="flex-1"
+                            onClick={() => {
+                              setUploadedFile(null);
+                              setPreviewUrl(null);
+                              setAnalysisComplete(false);
                               setAnalysisResult(null);
+                              setPatientId("");
                               setSelectedSample(null);
                             }}
                           >
-                            Xóa
+                            Phân tích mới
                           </Button>
                         </div>
                       </div>
                     ) : (
-                      <label className="flex flex-col items-center justify-center py-16 cursor-pointer">
-                        <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-                          <Upload className="w-8 h-8 text-primary" />
+                      <div className="flex flex-col items-center justify-center py-16 text-center">
+                        <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
+                          <FileText className="w-10 h-10 text-muted-foreground" />
                         </div>
-                        <p className="text-foreground font-medium mb-1">Kéo thả file vào đây</p>
-                        <p className="text-sm text-muted-foreground mb-4">hoặc click để chọn file</p>
-                        <span className="text-xs text-muted-foreground">PNG, JPG, DICOM (Max 10MB)</span>
-                        <input 
-                          type="file" 
-                          accept="image/*"
-                          onChange={handleFileInput}
-                          className="hidden" 
-                        />
-                      </label>
+                        <p className="text-muted-foreground">
+                          Tải lên và phân tích hình ảnh X-Ray để xem báo cáo
+                        </p>
+                      </div>
                     )}
-                  </div>
+                  </CardContent>
+                </Card>
+              </div>
 
-                  {previewUrl && !analysisComplete && (
-                    <Button 
-                      variant="hero" 
-                      className="w-full" 
-                      size="lg"
-                      onClick={handleAnalyze}
-                      disabled={isAnalyzing}
-                    >
-                      {isAnalyzing ? (
-                        <>
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                          Đang phân tích bằng AI...
-                        </>
-                      ) : (
-                        <>
-                          Phân tích bằng AI
-                          <ChevronRight className="w-5 h-5" />
-                        </>
-                      )}
-                    </Button>
-                  )}
+              {/* RadGraph Knowledge Graph */}
+              {analysisComplete && analysisResult && (
+                <div className="mt-8">
+                  <RadGraphViewer analysisResult={analysisResult} />
+                </div>
+              )}
 
-                  {!previewUrl && sampleImages.length > 0 && (
-                    <div className="mt-4 p-4 bg-muted/50 rounded-lg">
-                      <p className="text-sm text-muted-foreground mb-2">
-                        💡 Bạn có thể chọn ảnh từ <button 
-                          onClick={() => setActiveTab('library')} 
-                          className="text-primary hover:underline font-medium"
-                        >
-                          Thư viện mẫu
-                        </button> để test hệ thống
-                      </p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Report Preview */}
-              <Card className={`transition-all duration-500 ${analysisComplete ? 'opacity-100' : 'opacity-50'}`}>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <FileText className="w-5 h-5 text-medical-teal" />
-                    Báo cáo kết quả
-                  </CardTitle>
-                  <CardDescription>
-                    {analysisComplete 
-                      ? "Kết quả phân tích từ AI" 
-                      : "Báo cáo sẽ hiển thị sau khi phân tích"}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {analysisComplete && analysisResult ? (
-                    <div className="space-y-6">
-                      <div className="grid grid-cols-2 gap-4 p-4 bg-muted/50 rounded-lg">
-                        <div>
-                          <p className="text-xs text-muted-foreground">Mã bệnh nhân</p>
-                          <p className="font-medium">{analysisResult.patientId}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Ngày phân tích</p>
-                          <p className="font-medium">{new Date(analysisResult.date).toLocaleDateString('vi-VN')}</p>
-                        </div>
-                        {analysisResult.anatomical_region && (
-                          <div>
-                            <p className="text-xs text-muted-foreground">Vùng giải phẫu</p>
-                            <p className="font-medium">{analysisResult.anatomical_region}</p>
-                          </div>
-                        )}
-                        {analysisResult.severity && (
-                          <div>
-                            <p className="text-xs text-muted-foreground">Mức độ</p>
-                            <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium border ${getSeverityColor(analysisResult.severity)}`}>
-                              {getSeverityLabel(analysisResult.severity)}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div>
-                        <h4 className="font-semibold mb-3 flex items-center gap-2">
-                          <AlertCircle className="w-4 h-4 text-primary" />
-                          Mô tả hình ảnh
-                        </h4>
-                        <ul className="space-y-2">
-                          {analysisResult.findings.map((finding, index) => (
-                            <li key={index} className="flex items-start gap-2 text-sm">
-                              <CheckCircle2 className="w-4 h-4 text-success mt-0.5 flex-shrink-0" />
-                              {finding}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="p-4 bg-success/10 rounded-lg border border-success/20">
-                        <h4 className="font-semibold mb-2 text-success">Kết luận</h4>
-                        <p className="text-sm">{analysisResult.conclusion}</p>
-                      </div>
-
-                      <div className="p-4 bg-warning/10 rounded-lg border border-warning/20">
-                        <h4 className="font-semibold mb-2 text-warning">Đề xuất</h4>
-                        <p className="text-sm">{analysisResult.recommendation}</p>
-                      </div>
-
-                      <div className="flex gap-3">
-                        <Button 
-                          variant="default" 
-                          className="flex-1"
-                          onClick={handleExportPDF}
-                          disabled={isExportingPDF}
-                        >
-                          {isExportingPDF ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <Download className="w-4 h-4" />
-                          )}
-                          Xuất PDF
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          className="flex-1"
-                          onClick={() => {
-                            setUploadedFile(null);
-                            setPreviewUrl(null);
-                            setAnalysisComplete(false);
-                            setAnalysisResult(null);
-                            setPatientId("");
-                            setSelectedSample(null);
-                          }}
-                        >
-                          Phân tích mới
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center py-16 text-center">
-                      <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
-                        <FileText className="w-10 h-10 text-muted-foreground" />
-                      </div>
-                      <p className="text-muted-foreground">
-                        Tải lên và phân tích hình ảnh X-Ray để xem báo cáo
-                      </p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
+              {/* AI Chatbot for report interaction */}
+              {analysisComplete && analysisResult && (
+                <div className="mt-8">
+                  <AnalysisChatbot 
+                    analysisResult={analysisResult}
+                    patientId={analysisResult.patientId}
+                    onExportCustom={(content: string) => {
+                      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.download = `bao-cao-${analysisResult.patientId}-custom.txt`;
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                      URL.revokeObjectURL(url);
+                      toast({
+                        title: "Xuất file thành công!",
+                        description: "Báo cáo tùy chỉnh đã được tải xuống"
+                      });
+                    }}
+                  />
+                </div>
+              )}
+            </>
           )}
 
           {activeTab === 'library' && (
