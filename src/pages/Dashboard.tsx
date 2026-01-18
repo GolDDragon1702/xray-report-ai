@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { generateReportPDF, type XRayReport } from "@/lib/pdf-generator";
 import { AnalysisChatbot } from "@/components/AnalysisChatbot";
 import { RadGraphViewer } from "@/components/RadGraphViewer";
+import { XRayHighlighter } from "@/components/XRayHighlighter";
 
 interface SampleXRay {
   id: string;
@@ -629,6 +630,16 @@ const Dashboard = () => {
                   </CardContent>
                 </Card>
               </div>
+
+              {/* X-Ray Highlighter - Highlight vùng bất thường */}
+              {analysisComplete && analysisResult && previewUrl && (
+                <div className="mt-8">
+                  <XRayHighlighter 
+                    imageUrl={previewUrl} 
+                    analysisResult={analysisResult} 
+                  />
+                </div>
+              )}
 
               {/* RadGraph Knowledge Graph */}
               {analysisComplete && analysisResult && (
