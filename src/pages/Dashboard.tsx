@@ -14,6 +14,7 @@ import { generateReportPDF, type XRayReport } from "@/lib/pdf-generator";
 import { AnalysisChatbot } from "@/components/AnalysisChatbot";
 import { RadGraphViewer } from "@/components/RadGraphViewer";
 import { XRayHighlighter } from "@/components/XRayHighlighter";
+import { GradCAMViewer } from "@/components/GradCAMViewer";
 
 interface SampleXRay {
   id: string;
@@ -635,6 +636,16 @@ const Dashboard = () => {
               {analysisComplete && analysisResult && previewUrl && (
                 <div className="mt-8">
                   <XRayHighlighter 
+                    imageUrl={previewUrl} 
+                    analysisResult={analysisResult} 
+                  />
+                </div>
+              )}
+
+              {/* GradCAM XAI - Giải thích kết quả AI */}
+              {analysisComplete && analysisResult && previewUrl && (
+                <div className="mt-8">
+                  <GradCAMViewer 
                     imageUrl={previewUrl} 
                     analysisResult={analysisResult} 
                   />
