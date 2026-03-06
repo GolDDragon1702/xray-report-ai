@@ -14,7 +14,7 @@ import { generateReportPDF, type XRayReport } from "@/lib/pdf-generator";
 import { AnalysisChatbot } from "@/components/AnalysisChatbot";
 import { RadGraphViewer } from "@/components/RadGraphViewer";
 import { XRayHighlighter } from "@/components/XRayHighlighter";
-import { GradCAMViewer } from "@/components/GradCAMViewer";
+import { GradCAMViewer, type GradCAMResult } from "@/components/GradCAMViewer";
 
 interface SampleXRay {
   id: string;
