@@ -255,6 +255,40 @@ const Dashboard = () => {
     }
   };
 
+  const handleGradCAMAnalysis = async () => {
+    if (!previewUrl && !uploadedFile && !selectedSample) return;
+    setIsGradcamLoading(true);
+    try {
+      let imageBase64: string;
+      if (uploadedFile) {
+        imageBase64 = await fileToBase64(uploadedFile);
+      } else if (selectedSample) {
+        const response = await fetch(selectedSample.image_url);
+        const blob = await response.blob();
+        imageBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.readAsDataURL(blob);
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = error => reject(error);
+        });
+      } else {
+        throw new Error("Không có hình ảnh để phân tích");
+      }
+      const { data, error } = await supabase.functions.invoke('gradcam-xray', {
+        body: { imageBase64 }
+      });
+      if (error) throw new Error(error.message || "Lỗi khi phân tích GradCAM");
+      if (data?.error) throw new Error(data.error);
+      setGradcamResult(data as GradCAMResult);
+      toast({ title: "GradCAM hoàn tất!", description: "Bản đồ nhiệt thực tế đã được tạo từ model Deep Learning" });
+    } catch (error) {
+      console.error("GradCAM error:", error);
+      toast({ title: "Lỗi GradCAM", description: error instanceof Error ? error.message : "Không thể phân tích GradCAM", variant: "destructive" });
+    } finally {
+      setIsGradcamLoading(false);
+    }
+  };
+
   const handleExportPDF = async () => {
     if (!analysisResult) return;
     
