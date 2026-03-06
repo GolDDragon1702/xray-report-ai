@@ -103,6 +103,7 @@ const Dashboard = () => {
     setAnalysisComplete(false);
     setAnalysisResult(null);
     setSelectedSample(null);
+    setGradcamResult(null);
   }, []);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
