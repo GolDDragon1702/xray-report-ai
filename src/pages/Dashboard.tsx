@@ -500,6 +500,7 @@ const Dashboard = () => {
                                 setPreviewUrl(null); 
                                 setAnalysisComplete(false); 
                                 setAnalysisResult(null);
+                                setGradcamResult(null);
                                 setSelectedSample(null);
                               }}
                             >
