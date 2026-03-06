@@ -647,12 +647,14 @@ const Dashboard = () => {
                 </div>
               )}
 
-              {/* GradCAM XAI - Giải thích kết quả AI */}
-              {analysisComplete && analysisResult && previewUrl && (
+              {/* GradCAM XAI - Heatmap thực tế từ Deep Learning */}
+              {analysisComplete && previewUrl && (
                 <div className="mt-8">
                   <GradCAMViewer 
                     imageUrl={previewUrl} 
-                    analysisResult={analysisResult} 
+                    gradcamResult={gradcamResult}
+                    isLoading={isGradcamLoading}
+                    onRequestAnalysis={handleGradCAMAnalysis}
                   />
                 </div>
               )}
