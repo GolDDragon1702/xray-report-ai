@@ -14,7 +14,7 @@ import { generateReportPDF, type XRayReport } from "@/lib/pdf-generator";
 import { AnalysisChatbot } from "@/components/AnalysisChatbot";
 import { RadGraphViewer } from "@/components/RadGraphViewer";
 import { XRayHighlighter } from "@/components/XRayHighlighter";
-import { GradCAMViewer } from "@/components/GradCAMViewer";
+import { GradCAMViewer, type GradCAMResult } from "@/components/GradCAMViewer";
 
 interface SampleXRay {
   id: string;
@@ -47,6 +47,10 @@ const Dashboard = () => {
   const [sampleImages, setSampleImages] = useState<SampleXRay[]>([]);
   const [isLoadingSamples, setIsLoadingSamples] = useState(false);
   const [selectedSample, setSelectedSample] = useState<SampleXRay | null>(null);
+
+  // GradCAM state
+  const [gradcamResult, setGradcamResult] = useState<GradCAMResult | null>(null);
+  const [isGradcamLoading, setIsGradcamLoading] = useState(false);
 
   // Fetch sample images from database
   useEffect(() => {
@@ -99,6 +103,7 @@ const Dashboard = () => {
     setAnalysisComplete(false);
     setAnalysisResult(null);
     setSelectedSample(null);
+    setGradcamResult(null);
   }, []);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
@@ -129,6 +134,7 @@ const Dashboard = () => {
     setUploadedFile(null);
     setAnalysisComplete(false);
     setAnalysisResult(null);
+    setGradcamResult(null);
     setActiveTab('upload');
     toast({
       title: "Đã chọn ảnh mẫu",
@@ -247,6 +253,40 @@ const Dashboard = () => {
       });
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  const handleGradCAMAnalysis = async () => {
+    if (!previewUrl && !uploadedFile && !selectedSample) return;
+    setIsGradcamLoading(true);
+    try {
+      let imageBase64: string;
+      if (uploadedFile) {
+        imageBase64 = await fileToBase64(uploadedFile);
+      } else if (selectedSample) {
+        const response = await fetch(selectedSample.image_url);
+        const blob = await response.blob();
+        imageBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.readAsDataURL(blob);
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = error => reject(error);
+        });
+      } else {
+        throw new Error("Không có hình ảnh để phân tích");
+      }
+      const { data, error } = await supabase.functions.invoke('gradcam-xray', {
+        body: { imageBase64 }
+      });
+      if (error) throw new Error(error.message || "Lỗi khi phân tích GradCAM");
+      if (data?.error) throw new Error(data.error);
+      setGradcamResult(data as GradCAMResult);
+      toast({ title: "GradCAM hoàn tất!", description: "Bản đồ nhiệt thực tế đã được tạo từ model Deep Learning" });
+    } catch (error) {
+      console.error("GradCAM error:", error);
+      toast({ title: "Lỗi GradCAM", description: error instanceof Error ? error.message : "Không thể phân tích GradCAM", variant: "destructive" });
+    } finally {
+      setIsGradcamLoading(false);
     }
   };
 
@@ -460,6 +500,7 @@ const Dashboard = () => {
                                 setPreviewUrl(null); 
                                 setAnalysisComplete(false); 
                                 setAnalysisResult(null);
+                                setGradcamResult(null);
                                 setSelectedSample(null);
                               }}
                             >
@@ -610,6 +651,7 @@ const Dashboard = () => {
                               setPreviewUrl(null);
                               setAnalysisComplete(false);
                               setAnalysisResult(null);
+                              setGradcamResult(null);
                               setPatientId("");
                               setSelectedSample(null);
                             }}
@@ -642,12 +684,14 @@ const Dashboard = () => {
                 </div>
               )}
 
-              {/* GradCAM XAI - Giải thích kết quả AI */}
-              {analysisComplete && analysisResult && previewUrl && (
+              {/* GradCAM XAI - Heatmap thực tế từ Deep Learning */}
+              {analysisComplete && previewUrl && (
                 <div className="mt-8">
                   <GradCAMViewer 
                     imageUrl={previewUrl} 
-                    analysisResult={analysisResult} 
+                    gradcamResult={gradcamResult}
+                    isLoading={isGradcamLoading}
+                    onRequestAnalysis={handleGradCAMAnalysis}
                   />
                 </div>
               )}
