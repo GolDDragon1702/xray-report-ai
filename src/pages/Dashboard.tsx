@@ -134,6 +134,7 @@ const Dashboard = () => {
     setUploadedFile(null);
     setAnalysisComplete(false);
     setAnalysisResult(null);
+    setGradcamResult(null);
     setActiveTab('upload');
     toast({
       title: "Đã chọn ảnh mẫu",
