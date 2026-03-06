@@ -651,6 +651,7 @@ const Dashboard = () => {
                               setPreviewUrl(null);
                               setAnalysisComplete(false);
                               setAnalysisResult(null);
+                              setGradcamResult(null);
                               setPatientId("");
                               setSelectedSample(null);
                             }}
