@@ -48,6 +48,10 @@ const Dashboard = () => {
   const [isLoadingSamples, setIsLoadingSamples] = useState(false);
   const [selectedSample, setSelectedSample] = useState<SampleXRay | null>(null);
 
+  // GradCAM state
+  const [gradcamResult, setGradcamResult] = useState<GradCAMResult | null>(null);
+  const [isGradcamLoading, setIsGradcamLoading] = useState(false);
+
   // Fetch sample images from database
   useEffect(() => {
     const fetchSampleImages = async () => {
