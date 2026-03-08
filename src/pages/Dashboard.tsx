@@ -242,8 +242,11 @@ const Dashboard = () => {
       setAnalysisComplete(true);
       toast({
         title: "Phân tích hoàn tất!",
-        description: "Báo cáo X-Ray đã được tạo thành công bởi AI"
+        description: "Đang tiếp tục phân tích GradCAM heatmap..."
       });
+
+      // Auto-trigger GradCAM analysis after main analysis completes
+      handleGradCAMAnalysis();
     } catch (error) {
       console.error("Analysis error:", error);
       toast({
