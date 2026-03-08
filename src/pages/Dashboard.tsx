@@ -15,6 +15,7 @@ import { AnalysisChatbot } from "@/components/AnalysisChatbot";
 import { RadGraphViewer } from "@/components/RadGraphViewer";
 import { XRayHighlighter } from "@/components/XRayHighlighter";
 import { GradCAMViewer, type GradCAMResult } from "@/components/GradCAMViewer";
+import { EvaluationPanel } from "@/components/EvaluationPanel";
 
 interface SampleXRay {
   id: string;
