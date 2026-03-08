@@ -903,6 +903,10 @@ const Dashboard = () => {
             </div>
           )}
 
+          {activeTab === 'evaluation' && (
+            <EvaluationPanel />
+          )}
+
           {activeTab === 'history' && (
             <Card>
               <CardContent className="p-6">
