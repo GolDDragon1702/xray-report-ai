@@ -239,15 +239,17 @@ serve(async (req) => {
       const url = resolveUrl(img);
       if (!url) return null;
       try {
-        console.log("Fetching heatmap:", url.substring(0, 80));
+        console.log("Fetching heatmap:", url.substring(0, 120));
         const resp = await fetch(url);
-        if (!resp.ok) {
-          console.error("Failed to fetch heatmap:", resp.status, await resp.text());
-          return null;
+        const contentType = resp.headers.get("content-type") || "image/webp";
+        console.log("Heatmap response status:", resp.status, "content-type:", contentType);
+        if (!resp.ok || contentType.includes("text/html")) {
+          console.error("Failed to fetch heatmap (not an image):", resp.status, contentType);
+          // Return the original URL for the browser to try directly
+          return url;
         }
         const buffer = await resp.arrayBuffer();
         const bytes = new Uint8Array(buffer);
-        const contentType = resp.headers.get("content-type") || "image/webp";
         const base64 = uint8ArrayToBase64(bytes);
         console.log("Heatmap converted, size:", bytes.length, "base64 length:", base64.length);
         return `data:${contentType};base64,${base64}`;
