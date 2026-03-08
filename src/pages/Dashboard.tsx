@@ -427,12 +427,14 @@ const Dashboard = () => {
                   {activeTab === 'upload' && 'Tải ảnh X-Ray'}
                   {activeTab === 'library' && 'Thư viện mẫu'}
                   {activeTab === 'reports' && 'Báo cáo'}
+                  {activeTab === 'evaluation' && 'Đánh giá mô hình'}
                   {activeTab === 'history' && 'Lịch sử phân tích'}
                 </h1>
                 <p className="text-sm text-muted-foreground hidden sm:block">
                   {activeTab === 'upload' && 'Tải lên hình ảnh X-Ray để phân tích bằng AI'}
                   {activeTab === 'library' && 'Hình ảnh X-Ray mẫu từ IU Chest X-Ray Dataset'}
                   {activeTab === 'reports' && 'Xem và quản lý các báo cáo'}
+                  {activeTab === 'evaluation' && 'Đánh giá RadGraph F1 trên MIMIC-CXR và IU X-Ray'}
                   {activeTab === 'history' && 'Lịch sử các phân tích trước đây'}
                 </p>
               </div>
