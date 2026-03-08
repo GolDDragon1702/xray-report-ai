@@ -69,22 +69,35 @@ serve(async (req) => {
     let inputData: Record<string, unknown>;
 
     if (isUrl) {
-      console.log("Using direct URL:", input.substring(0, 80));
-      inputData = {
-        path: input,
-        url: input,
-        orig_name: "xray.png",
-        meta: { _type: "gradio.FileData" }
-      };
+      // Download the image and upload to Gradio (external URLs are rejected by the space)
+      console.log("Downloading image from URL:", input.substring(0, 80));
+      const imgResponse = await fetch(input);
+      if (!imgResponse.ok) {
+        return new Response(
+          JSON.stringify({ error: "Không thể tải ảnh từ URL" }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      const imgBlob = await imgResponse.blob();
+      const formData = new FormData();
+      formData.append('files', imgBlob, 'xray.png');
+      const uploadRes = await fetch(`${GRADIO_BASE}/gradio_api/upload`, { method: "POST", body: formData });
+      if (!uploadRes.ok) {
+        const err = await uploadRes.text();
+        console.error("Upload error:", err);
+        return new Response(
+          JSON.stringify({ error: "Lỗi upload ảnh lên model" }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      const uploaded = await uploadRes.json();
+      console.log("Uploaded from URL, path:", uploaded[0]);
+      inputData = { path: uploaded[0], orig_name: "xray.png", meta: { _type: "gradio.FileData" } };
     } else {
       console.log("Uploading base64 image to Gradio...");
       const filePath = await uploadToGradio(input);
       console.log("Upload successful, path:", filePath);
-      inputData = {
-        path: filePath,
-        orig_name: "xray.png",
-        meta: { _type: "gradio.FileData" }
-      };
+      inputData = { path: filePath, orig_name: "xray.png", meta: { _type: "gradio.FileData" } };
     }
 
     // Submit prediction
