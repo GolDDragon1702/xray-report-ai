@@ -207,21 +207,48 @@ serve(async (req) => {
 
     const [description, labelData, heartLungsImg, pneumoniaImg, pneumothoraxImg] = resultData;
 
-    const resolveUrl = (img: any) => {
+    const resolveUrl = (img: any): string | null => {
       if (!img) return null;
       if (img.url) return img.url;
       if (img.path) return `${GRADIO_BASE}/gradio_api/file=${img.path}`;
       return null;
     };
 
+    // Download heatmap images and convert to base64 data URLs
+    async function fetchAsDataUrl(img: any): Promise<string | null> {
+      const url = resolveUrl(img);
+      if (!url) return null;
+      try {
+        console.log("Fetching heatmap:", url.substring(0, 80));
+        const resp = await fetch(url);
+        if (!resp.ok) {
+          console.error("Failed to fetch heatmap:", resp.status);
+          return null;
+        }
+        const blob = await resp.arrayBuffer();
+        const contentType = resp.headers.get("content-type") || "image/webp";
+        const base64 = btoa(String.fromCharCode(...new Uint8Array(blob)));
+        return `data:${contentType};base64,${base64}`;
+      } catch (e) {
+        console.error("Error fetching heatmap:", e);
+        return null;
+      }
+    }
+
+    const [heartLungsData, pneumoniaData, pneumothoraxData] = await Promise.all([
+      fetchAsDataUrl(heartLungsImg),
+      fetchAsDataUrl(pneumoniaImg),
+      fetchAsDataUrl(pneumothoraxImg),
+    ]);
+
     const result = {
       success: true,
       description: description || "",
       classification: labelData || null,
       heatmaps: {
-        heartLungs: resolveUrl(heartLungsImg),
-        pneumonia: resolveUrl(pneumoniaImg),
-        pneumothorax: resolveUrl(pneumothoraxImg),
+        heartLungs: heartLungsData,
+        pneumonia: pneumoniaData,
+        pneumothorax: pneumothoraxData,
       }
     };
 
