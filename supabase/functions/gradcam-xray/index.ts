@@ -5,7 +5,48 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
 
-const GRADIO_API_URL = "https://ianpan-chest-x-ray-ai.hf.space/gradio_api/call";
+const GRADIO_BASE = "https://ianpan-chest-x-ray-ai.hf.space";
+const GRADIO_API_URL = `${GRADIO_BASE}/gradio_api/call`;
+
+async function uploadToGradio(imageBase64: string): Promise<string> {
+  // Extract raw base64 and mime type
+  let rawBase64 = imageBase64;
+  let mimeType = "image/png";
+  if (imageBase64.startsWith('data:')) {
+    const match = imageBase64.match(/^data:([^;]+);base64,(.+)$/);
+    if (match) {
+      mimeType = match[1];
+      rawBase64 = match[2];
+    }
+  }
+
+  const binaryStr = atob(rawBase64);
+  const bytes = new Uint8Array(binaryStr.length);
+  for (let i = 0; i < binaryStr.length; i++) {
+    bytes[i] = binaryStr.charCodeAt(i);
+  }
+
+  const ext = mimeType.includes('png') ? 'png' : 'jpg';
+  const formData = new FormData();
+  formData.append('files', new Blob([bytes], { type: mimeType }), `xray.${ext}`);
+
+  const uploadResponse = await fetch(`${GRADIO_BASE}/gradio_api/upload`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!uploadResponse.ok) {
+    const errText = await uploadResponse.text();
+    throw new Error(`Upload failed: ${uploadResponse.status} ${errText}`);
+  }
+
+  const uploadedFiles = await uploadResponse.json();
+  if (!uploadedFiles?.[0]) {
+    throw new Error("Upload returned no file path");
+  }
+
+  return uploadedFiles[0];
+}
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -13,32 +54,63 @@ serve(async (req) => {
   }
 
   try {
-    const { imageBase64 } = await req.json();
+    const { imageBase64, imageUrl } = await req.json();
+    const input = imageBase64 || imageUrl;
 
-    if (!imageBase64) {
+    if (!input) {
       return new Response(
         JSON.stringify({ error: "Vui lòng cung cấp hình ảnh X-Ray" }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    console.log("Calling Gradio API for GradCAM analysis...");
+    // Determine if input is a URL or base64
+    const isUrl = input.startsWith('http://') || input.startsWith('https://');
+    let inputData: Record<string, unknown>;
 
-    // Step 1: Submit the prediction request
+    if (isUrl) {
+      // Download the image and upload to Gradio (external URLs are rejected by the space)
+      console.log("Downloading image from URL:", input.substring(0, 80));
+      const imgResponse = await fetch(input);
+      if (!imgResponse.ok) {
+        return new Response(
+          JSON.stringify({ error: "Không thể tải ảnh từ URL" }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      const imgBlob = await imgResponse.blob();
+      const formData = new FormData();
+      formData.append('files', imgBlob, 'xray.png');
+      const uploadRes = await fetch(`${GRADIO_BASE}/gradio_api/upload`, { method: "POST", body: formData });
+      if (!uploadRes.ok) {
+        const err = await uploadRes.text();
+        console.error("Upload error:", err);
+        return new Response(
+          JSON.stringify({ error: "Lỗi upload ảnh lên model" }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      const uploaded = await uploadRes.json();
+      console.log("Uploaded from URL, path:", uploaded[0]);
+      inputData = { path: uploaded[0], orig_name: "xray.png", meta: { _type: "gradio.FileData" } };
+    } else {
+      console.log("Uploading base64 image to Gradio...");
+      const filePath = await uploadToGradio(input);
+      console.log("Upload successful, path:", filePath);
+      inputData = { path: filePath, orig_name: "xray.png", meta: { _type: "gradio.FileData" } };
+    }
+
+    // Submit prediction
+    console.log("Submitting prediction...");
     const submitResponse = await fetch(`${GRADIO_API_URL}/predict`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        data: [{
-          url: imageBase64.startsWith('data:') ? imageBase64 : `data:image/png;base64,${imageBase64}`,
-          meta: { _type: "gradio.FileData" }
-        }]
-      }),
+      body: JSON.stringify({ data: [inputData] }),
     });
 
     if (!submitResponse.ok) {
       const errText = await submitResponse.text();
-      console.error("Gradio submit error:", submitResponse.status, errText);
+      console.error("Submit error:", submitResponse.status, errText);
       return new Response(
         JSON.stringify({ error: "Lỗi khi gửi ảnh đến model GradCAM" }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -49,38 +121,52 @@ serve(async (req) => {
     const eventId = submitData.event_id;
 
     if (!eventId) {
-      console.error("No event_id returned from Gradio");
+      console.error("No event_id returned");
       return new Response(
         JSON.stringify({ error: "Không nhận được phản hồi từ model" }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    console.log("Gradio event_id:", eventId);
+    console.log("Event ID:", eventId);
 
-    // Step 2: Poll for the result using SSE endpoint
-    const resultResponse = await fetch(`${GRADIO_API_URL}/predict/${eventId}`, {
-      method: "GET",
-      headers: { "Accept": "text/event-stream" },
-    });
+    // Poll for result - with retry
+    let sseText = "";
+    let attempts = 0;
+    const maxAttempts = 3;
 
-    if (!resultResponse.ok) {
-      console.error("Gradio result error:", resultResponse.status);
-      return new Response(
-        JSON.stringify({ error: "Lỗi khi nhận kết quả từ model GradCAM" }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    while (attempts < maxAttempts) {
+      attempts++;
+      // Wait before polling to give model time to process
+      if (attempts > 1) {
+        await new Promise(r => setTimeout(r, 2000));
+      }
+
+      const resultResponse = await fetch(`${GRADIO_API_URL}/predict/${eventId}`, {
+        method: "GET",
+        headers: { "Accept": "text/event-stream" },
+      });
+
+      if (!resultResponse.ok) {
+        console.error("Result fetch error:", resultResponse.status);
+        continue;
+      }
+
+      sseText = await resultResponse.text();
+      console.log(`SSE attempt ${attempts}, length:`, sseText.length);
+      console.log("SSE content:", sseText.substring(0, 300));
+
+      // Check if we got a complete event
+      if (sseText.includes('event: complete')) break;
+      // If we got an error that's not recoverable, break
+      if (sseText.includes('event: error') && sseText.length > 50) break;
     }
 
-    const sseText = await resultResponse.text();
-    console.log("SSE response length:", sseText.length);
-
-    // Parse SSE events to find the "complete" event with data
+    // Parse SSE events
     let resultData = null;
     const lines = sseText.split('\n');
     for (let i = 0; i < lines.length; i++) {
       if (lines[i].startsWith('event: complete')) {
-        // Next "data:" line has the JSON
         for (let j = i + 1; j < lines.length; j++) {
           if (lines[j].startsWith('data: ')) {
             try {
@@ -93,38 +179,38 @@ serve(async (req) => {
         }
         break;
       }
-      // Check for error events
       if (lines[i].startsWith('event: error')) {
         for (let j = i + 1; j < lines.length; j++) {
           if (lines[j].startsWith('data: ')) {
-            console.error("Gradio error event:", lines[j].slice(6));
-            break;
+            const errData = lines[j].slice(6);
+            console.error("Gradio error:", errData);
+            return new Response(
+              JSON.stringify({ error: "Model trả về lỗi, vui lòng thử lại" }),
+              { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
           }
         }
         return new Response(
-          JSON.stringify({ error: "Model GradCAM trả về lỗi" }),
+          JSON.stringify({ error: "Model trả về lỗi không xác định" }),
           { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
     }
 
     if (!resultData || !resultData[0]) {
-      console.error("No result data found in SSE response");
+      console.error("No result data. Full SSE:", sseText);
       return new Response(
-        JSON.stringify({ error: "Không nhận được kết quả từ model" }),
+        JSON.stringify({ error: "Không nhận được kết quả từ model. Model có thể đang bận, vui lòng thử lại." }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // resultData is an array: [text, label_data, heart_lungs_image, pneumonia_image, pneumothorax_image]
     const [description, labelData, heartLungsImg, pneumoniaImg, pneumothoraxImg] = resultData;
 
-    // Convert Gradio file URLs to full URLs
-    const baseUrl = "https://ianpan-chest-x-ray-ai.hf.space/gradio_api";
     const resolveUrl = (img: any) => {
       if (!img) return null;
       if (img.url) return img.url;
-      if (img.path) return `${baseUrl}/file=${img.path}`;
+      if (img.path) return `${GRADIO_BASE}/gradio_api/file=${img.path}`;
       return null;
     };
 
@@ -139,10 +225,10 @@ serve(async (req) => {
       }
     };
 
-    console.log("GradCAM result:", JSON.stringify({
-      description: result.description?.substring(0, 100),
-      classification: result.classification,
-      hasHeatmaps: {
+    console.log("GradCAM success:", JSON.stringify({
+      hasDescription: !!result.description,
+      classification: result.classification?.label,
+      heatmaps: {
         heartLungs: !!result.heatmaps.heartLungs,
         pneumonia: !!result.heatmaps.pneumonia,
         pneumothorax: !!result.heatmaps.pneumothorax,
@@ -155,7 +241,7 @@ serve(async (req) => {
     );
 
   } catch (error) {
-    console.error("Error in gradcam-xray function:", error);
+    console.error("Error in gradcam-xray:", error);
     return new Response(
       JSON.stringify({ error: error instanceof Error ? error.message : "Lỗi không xác định" }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
