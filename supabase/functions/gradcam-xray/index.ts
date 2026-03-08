@@ -215,6 +215,18 @@ serve(async (req) => {
     };
 
     // Download heatmap images and convert to base64 data URLs
+    function uint8ArrayToBase64(bytes: Uint8Array): string {
+      let binary = '';
+      const chunkSize = 8192;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        const chunk = bytes.subarray(i, i + chunkSize);
+        for (let j = 0; j < chunk.length; j++) {
+          binary += String.fromCharCode(chunk[j]);
+        }
+      }
+      return btoa(binary);
+    }
+
     async function fetchAsDataUrl(img: any): Promise<string | null> {
       const url = resolveUrl(img);
       if (!url) return null;
@@ -222,12 +234,14 @@ serve(async (req) => {
         console.log("Fetching heatmap:", url.substring(0, 80));
         const resp = await fetch(url);
         if (!resp.ok) {
-          console.error("Failed to fetch heatmap:", resp.status);
+          console.error("Failed to fetch heatmap:", resp.status, await resp.text());
           return null;
         }
-        const blob = await resp.arrayBuffer();
+        const buffer = await resp.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
         const contentType = resp.headers.get("content-type") || "image/webp";
-        const base64 = btoa(String.fromCharCode(...new Uint8Array(blob)));
+        const base64 = uint8ArrayToBase64(bytes);
+        console.log("Heatmap converted, size:", bytes.length, "base64 length:", base64.length);
         return `data:${contentType};base64,${base64}`;
       } catch (e) {
         console.error("Error fetching heatmap:", e);
