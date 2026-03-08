@@ -209,8 +209,16 @@ serve(async (req) => {
 
     const resolveUrl = (img: any): string | null => {
       if (!img) return null;
-      if (img.url) return img.url;
+      // Prefer path-based URL (no /g/ prefix which may return HTML redirects)
       if (img.path) return `${GRADIO_BASE}/gradio_api/file=${img.path}`;
+      if (img.url) {
+        // Fix /g/ prefix URLs
+        const url = img.url as string;
+        if (url.includes('/g/gradio_api/')) {
+          return url.replace('/g/gradio_api/', '/gradio_api/');
+        }
+        return url;
+      }
       return null;
     };
 
