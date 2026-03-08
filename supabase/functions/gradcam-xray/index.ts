@@ -71,7 +71,9 @@ serve(async (req) => {
     if (isUrl) {
       console.log("Using direct URL:", input.substring(0, 80));
       inputData = {
+        path: input,
         url: input,
+        orig_name: "xray.png",
         meta: { _type: "gradio.FileData" }
       };
     } else {
@@ -80,6 +82,7 @@ serve(async (req) => {
       console.log("Upload successful, path:", filePath);
       inputData = {
         path: filePath,
+        orig_name: "xray.png",
         meta: { _type: "gradio.FileData" }
       };
     }
