@@ -367,6 +367,7 @@ const Dashboard = () => {
               { id: 'upload', icon: Upload, label: 'Tải ảnh X-Ray' },
               { id: 'library', icon: Library, label: 'Thư viện mẫu' },
               { id: 'reports', icon: FileText, label: 'Báo cáo' },
+              { id: 'evaluation', icon: BarChart3, label: 'Đánh giá' },
               { id: 'history', icon: History, label: 'Lịch sử' },
             ].map((item) => (
               <button
