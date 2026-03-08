@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { 
   Activity, Upload, FileText, History, Settings, LogOut, 
   Menu, X, ChevronRight, Image, Loader2, CheckCircle2, AlertCircle, Download,
-  Library, ExternalLink
+  Library, ExternalLink, BarChart3
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +15,7 @@ import { AnalysisChatbot } from "@/components/AnalysisChatbot";
 import { RadGraphViewer } from "@/components/RadGraphViewer";
 import { XRayHighlighter } from "@/components/XRayHighlighter";
 import { GradCAMViewer, type GradCAMResult } from "@/components/GradCAMViewer";
+import { EvaluationPanel } from "@/components/EvaluationPanel";
 
 interface SampleXRay {
   id: string;
@@ -33,7 +34,7 @@ interface SampleXRay {
 const Dashboard = () => {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState<'upload' | 'reports' | 'history' | 'library'>('upload');
+  const [activeTab, setActiveTab] = useState<'upload' | 'reports' | 'history' | 'library' | 'evaluation'>('upload');
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -366,6 +367,7 @@ const Dashboard = () => {
               { id: 'upload', icon: Upload, label: 'Tải ảnh X-Ray' },
               { id: 'library', icon: Library, label: 'Thư viện mẫu' },
               { id: 'reports', icon: FileText, label: 'Báo cáo' },
+              { id: 'evaluation', icon: BarChart3, label: 'Đánh giá' },
               { id: 'history', icon: History, label: 'Lịch sử' },
             ].map((item) => (
               <button
@@ -425,12 +427,14 @@ const Dashboard = () => {
                   {activeTab === 'upload' && 'Tải ảnh X-Ray'}
                   {activeTab === 'library' && 'Thư viện mẫu'}
                   {activeTab === 'reports' && 'Báo cáo'}
+                  {activeTab === 'evaluation' && 'Đánh giá mô hình'}
                   {activeTab === 'history' && 'Lịch sử phân tích'}
                 </h1>
                 <p className="text-sm text-muted-foreground hidden sm:block">
                   {activeTab === 'upload' && 'Tải lên hình ảnh X-Ray để phân tích bằng AI'}
                   {activeTab === 'library' && 'Hình ảnh X-Ray mẫu từ IU Chest X-Ray Dataset'}
                   {activeTab === 'reports' && 'Xem và quản lý các báo cáo'}
+                  {activeTab === 'evaluation' && 'Đánh giá RadGraph F1 trên MIMIC-CXR và IU X-Ray'}
                   {activeTab === 'history' && 'Lịch sử các phân tích trước đây'}
                 </p>
               </div>
@@ -897,6 +901,10 @@ const Dashboard = () => {
                 </Card>
               )}
             </div>
+          )}
+
+          {activeTab === 'evaluation' && (
+            <EvaluationPanel />
           )}
 
           {activeTab === 'history' && (
