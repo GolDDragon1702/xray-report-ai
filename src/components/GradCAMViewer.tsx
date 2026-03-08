@@ -187,35 +187,36 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
               </p>
 
               {/* Image display area */}
-              <div className="relative overflow-hidden rounded-lg border border-border bg-foreground/5" style={{ maxHeight: '550px' }}>
-                {/* Original image */}
-                <img
-                  src={imageUrl}
-                  alt="X-Ray Original"
-                  className="w-full h-auto"
-                  style={{
-                    minHeight: '300px',
-                    objectFit: 'contain',
-                    opacity: showOverlay && gradcamResult?.heatmaps[key] ? 1 - (opacity / 200) : 1,
-                  }}
-                />
-
-                {/* Heatmap overlay */}
-                {showOverlay && gradcamResult?.heatmaps[key] && (
+              <div className="relative overflow-hidden rounded-lg border border-border bg-foreground/5 flex items-center justify-center" style={{ maxHeight: '550px' }}>
+                <div className="relative w-full" style={{ minHeight: '300px' }}>
+                  {/* Original image */}
                   <img
-                    src={gradcamResult.heatmaps[key]!}
-                    alt={`Heatmap ${heatmapConfig[key].label}`}
-                    className="absolute inset-0 w-full h-full object-contain pointer-events-none"
-                    style={{ opacity: opacity / 100, mixBlendMode: 'screen' }}
+                    src={imageUrl}
+                    alt="X-Ray Original"
+                    className="block w-full h-auto"
+                    style={{
+                      objectFit: 'contain',
+                      opacity: showOverlay && gradcamResult?.heatmaps[key] ? 1 - (opacity / 200) : 1,
+                    }}
                   />
-                )}
 
-                {/* No heatmap available */}
-                {!gradcamResult?.heatmaps[key] && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-                    <p className="text-muted-foreground text-sm">Không có heatmap cho loại này</p>
-                  </div>
-                )}
+                  {/* Heatmap overlay - same size as original */}
+                  {showOverlay && gradcamResult?.heatmaps[key] && (
+                    <img
+                      src={gradcamResult.heatmaps[key]!}
+                      alt={`Heatmap ${heatmapConfig[key].label}`}
+                      className="absolute top-0 left-0 w-full h-full pointer-events-none"
+                      style={{ opacity: opacity / 100, mixBlendMode: 'screen', objectFit: 'contain' }}
+                    />
+                  )}
+
+                  {/* No heatmap available */}
+                  {!gradcamResult?.heatmaps[key] && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+                      <p className="text-muted-foreground text-sm">Không có heatmap cho loại này</p>
+                    </div>
+                  )}
+                </div>
               </div>
             </TabsContent>
           ))}
