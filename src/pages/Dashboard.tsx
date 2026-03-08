@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { 
   Activity, Upload, FileText, History, Settings, LogOut, 
   Menu, X, ChevronRight, Image, Loader2, CheckCircle2, AlertCircle, Download,
-  Library, ExternalLink
+  Library, ExternalLink, BarChart3
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
