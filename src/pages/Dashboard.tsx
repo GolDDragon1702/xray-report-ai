@@ -34,7 +34,7 @@ interface SampleXRay {
 const Dashboard = () => {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState<'upload' | 'reports' | 'history' | 'library' | 'evaluation'>('upload');
+  const [activeTab, setActiveTab] = useState<'upload' | 'history' | 'evaluation'>('upload');
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
