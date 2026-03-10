@@ -552,12 +552,7 @@ const Dashboard = () => {
                     {!previewUrl && sampleImages.length > 0 && (
                       <div className="mt-4 p-4 bg-muted/50 rounded-lg">
                         <p className="text-sm text-muted-foreground mb-2">
-                          💡 Bạn có thể chọn ảnh từ <button 
-                            onClick={() => setActiveTab('library')} 
-                            className="text-primary hover:underline font-medium"
-                          >
-                            Thư viện mẫu
-                          </button> để test hệ thống
+                          💡 Tải lên ảnh X-Ray để bắt đầu phân tích bằng AI
                         </p>
                       </div>
                     )}
