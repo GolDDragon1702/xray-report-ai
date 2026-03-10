@@ -16,6 +16,8 @@ import {
   Heart,
   Wind,
   Stethoscope,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 
 export interface GradCAMResult {
@@ -62,6 +64,7 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
   const [activeHeatmap, setActiveHeatmap] = useState<HeatmapType>('pneumonia');
   const [opacity, setOpacity] = useState(70);
   const [showOverlay, setShowOverlay] = useState(true);
+  const [zoom, setZoom] = useState(100);
 
   // No result yet
   if (!gradcamResult && !isLoading) {
@@ -141,7 +144,7 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
             >
               {showOverlay ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </Button>
-            <Button variant="outline" size="icon" onClick={() => { setOpacity(70); setActiveHeatmap('pneumonia'); }}>
+            <Button variant="outline" size="icon" onClick={() => { setOpacity(70); setActiveHeatmap('pneumonia'); setZoom(100); }}>
               <RotateCcw className="w-4 h-4" />
             </Button>
           </div>
@@ -163,6 +166,19 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
               className="w-28"
             />
             <span className="text-sm text-muted-foreground min-w-[3rem]">{opacity}%</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <ZoomIn className="w-4 h-4 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Zoom</span>
+            <Slider
+              value={[zoom]}
+              onValueChange={([v]) => setZoom(v)}
+              min={50}
+              max={300}
+              step={10}
+              className="w-28"
+            />
+            <span className="text-sm text-muted-foreground min-w-[3rem]">{zoom}%</span>
           </div>
         </div>
 
@@ -187,8 +203,8 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
               </p>
 
               {/* Image display area */}
-              <div className="relative overflow-hidden rounded-lg border border-border bg-foreground/5 flex items-center justify-center" style={{ maxHeight: '550px' }}>
-                <div className="relative w-full" style={{ minHeight: '300px' }}>
+              <div className="relative overflow-auto rounded-lg border border-border bg-foreground/5 flex items-center justify-center" style={{ maxHeight: '600px' }}>
+                <div className="relative transition-transform duration-200 ease-out" style={{ minHeight: '300px', width: `${zoom}%`, transformOrigin: 'center center' }}>
                   {/* Original image */}
                   <img
                     src={imageUrl}
