@@ -203,8 +203,8 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
               </p>
 
               {/* Image display area */}
-              <div className="relative overflow-hidden rounded-lg border border-border bg-foreground/5 flex items-center justify-center" style={{ maxHeight: '550px' }}>
-                <div className="relative w-full" style={{ minHeight: '300px' }}>
+              <div className="relative overflow-auto rounded-lg border border-border bg-foreground/5 flex items-center justify-center" style={{ maxHeight: '600px' }}>
+                <div className="relative transition-transform duration-200 ease-out" style={{ minHeight: '300px', width: `${zoom}%`, transformOrigin: 'center center' }}>
                   {/* Original image */}
                   <img
                     src={imageUrl}
