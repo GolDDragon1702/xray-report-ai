@@ -167,6 +167,19 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
             />
             <span className="text-sm text-muted-foreground min-w-[3rem]">{opacity}%</span>
           </div>
+          <div className="flex items-center gap-2">
+            <ZoomIn className="w-4 h-4 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Zoom</span>
+            <Slider
+              value={[zoom]}
+              onValueChange={([v]) => setZoom(v)}
+              min={50}
+              max={300}
+              step={10}
+              className="w-28"
+            />
+            <span className="text-sm text-muted-foreground min-w-[3rem]">{zoom}%</span>
+          </div>
         </div>
 
         {/* Heatmap type selector */}
