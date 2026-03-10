@@ -64,6 +64,7 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
   const [activeHeatmap, setActiveHeatmap] = useState<HeatmapType>('pneumonia');
   const [opacity, setOpacity] = useState(70);
   const [showOverlay, setShowOverlay] = useState(true);
+  const [zoom, setZoom] = useState(100);
 
   // No result yet
   if (!gradcamResult && !isLoading) {
