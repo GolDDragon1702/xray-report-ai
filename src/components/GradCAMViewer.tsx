@@ -144,7 +144,7 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
             >
               {showOverlay ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </Button>
-            <Button variant="outline" size="icon" onClick={() => { setOpacity(70); setActiveHeatmap('pneumonia'); }}>
+            <Button variant="outline" size="icon" onClick={() => { setOpacity(70); setActiveHeatmap('pneumonia'); setZoom(100); }}>
               <RotateCcw className="w-4 h-4" />
             </Button>
           </div>
