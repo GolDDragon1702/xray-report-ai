@@ -16,6 +16,8 @@ import {
   Heart,
   Wind,
   Stethoscope,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 
 export interface GradCAMResult {
