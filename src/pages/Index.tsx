@@ -60,15 +60,15 @@ const Index = () => {
               <div className="flex items-center gap-8 pt-4">
                 <div className="flex items-center gap-2">
                   <Users className="w-5 h-5 text-medical-teal" />
-                  <span className="text-sm text-muted-foreground">500+ Bác sĩ</span>
+                  <span className="text-sm text-muted-foreground">200+ Bác sĩ</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <FileText className="w-5 h-5 text-medical-teal" />
-                  <span className="text-sm text-muted-foreground">10k+ Báo cáo</span>
+                  <span className="text-sm text-muted-foreground">3000+ Báo cáo</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Clock className="w-5 h-5 text-medical-teal" />
-                  <span className="text-sm text-muted-foreground">30s / Báo cáo</span>
+                  <span className="text-sm text-muted-foreground">15s / Báo cáo</span>
                 </div>
               </div>
             </div>
@@ -206,7 +206,7 @@ const Index = () => {
               </ul>
             </div>
           </div>
-          <div className="border-t border-muted-foreground/20 mt-8 pt-8 text-center text-muted-foreground text-sm">© 2025 MedXRay AI. All rights reserved.</div>
+          <div className="border-t border-muted-foreground/20 mt-8 pt-8 text-center text-muted-foreground text-sm">© 2026 MedXRay AI. All rights reserved.</div>
         </div>
       </footer>
     </div>;
