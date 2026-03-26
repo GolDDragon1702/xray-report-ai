@@ -46,17 +46,17 @@ const heatmapConfig: Record<HeatmapType, { label: string; icon: typeof Heart; de
   heartLungs: {
     label: 'Tim & Phổi',
     icon: Heart,
-    description: 'Phân đoạn tim và phổi, dự đoán tuổi, hướng chụp và giới tính',
+    description: 'Phân đoạn tim và phổi',
   },
   pneumonia: {
     label: 'Viêm phổi',
     icon: Wind,
-    description: 'Phân loại và phân đoạn vùng viêm phổi (pixel-level)',
+    description: 'Phân loại và phân đoạn vùng viêm phổi',
   },
   pneumothorax: {
     label: 'Tràn khí màng phổi',
     icon: Stethoscope,
-    description: 'Phân loại và phân đoạn vùng tràn khí màng phổi (pixel-level)',
+    description: 'Phân loại và phân đoạn vùng tràn khí màng phổi',
   },
 };
 
@@ -76,12 +76,12 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
             GradCAM - Bản đồ nhiệt thực tế (XAI)
           </CardTitle>
           <CardDescription>
-            Heatmap phân đoạn pixel-level từ model Deep Learning thực tế
+            Heatmap phân đoạn pixel-level 
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center justify-center py-12 text-center">
           <Flame className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-50" />
-          <p className="text-muted-foreground mb-4">Nhấn phân tích để tạo bản đồ nhiệt GradCAM thực tế</p>
+          <p className="text-muted-foreground mb-4">Phân tích</p>
           {onRequestAnalysis && (
             <Button onClick={onRequestAnalysis} variant="outline">
               <Flame className="w-4 h-4 mr-2" />
@@ -105,9 +105,9 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
         </CardHeader>
         <CardContent className="flex flex-col items-center justify-center py-16 text-center">
           <Loader2 className="w-10 h-10 animate-spin text-primary mb-4" />
-          <p className="text-foreground font-medium mb-1">Đang phân tích bằng Deep Learning...</p>
+          <p className="text-foreground font-medium mb-1">Đang phân tích ...</p>
           <p className="text-sm text-muted-foreground">
-            Model đang xử lý ảnh X-Ray qua CNN để tạo heatmap phân đoạn pixel-level
+            Model đang xử lý ảnh X-Ray để tạo heatmap 
           </p>
         </CardContent>
       </Card>
@@ -128,7 +128,7 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
               GradCAM - Bản đồ nhiệt thực tế (XAI)
             </CardTitle>
             <CardDescription>
-              Heatmap phân đoạn pixel-level từ model Deep Learning (ianpan/chest-x-ray-ai)
+              Heatmap phân đoạn pixel-level 
             </CardDescription>
           </div>
           <div className="flex items-center gap-3">
@@ -239,7 +239,7 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
         </Tabs>
 
         {/* Classification results */}
-        {gradcamResult?.classification && (
+        {/* {gradcamResult?.classification && (
           <div className="p-4 rounded-lg border border-border bg-muted/30">
             <h4 className="font-medium text-sm mb-2 flex items-center gap-2">
               <Stethoscope className="w-4 h-4 text-primary" />
@@ -270,24 +270,23 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
               </div>
             )}
           </div>
-        )}
+        )} */}
 
         {/* Description from model */}
-        {gradcamResult?.description && (
+        {/* {gradcamResult?.description && (
           <div className="p-3 rounded-lg border border-border bg-muted/20">
             <p className="text-xs text-muted-foreground whitespace-pre-wrap">{gradcamResult.description}</p>
           </div>
-        )}
+        )} */}
 
         {/* Disclaimer */}
-        <div className="flex items-start gap-2 p-3 rounded-lg bg-primary/5 border border-primary/20">
+        {/* <div className="flex items-start gap-2 p-3 rounded-lg bg-primary/5 border border-primary/20">
           <Info className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-xs text-muted-foreground">
             <strong className="text-primary">Heatmap thực tế:</strong> Bản đồ nhiệt được tạo từ model Deep Learning (CNN) 
-            với phân đoạn pixel-level, chính xác hơn GradCAM truyền thống. 
-            Model: ianpan/chest-x-ray-ai (DenseNet + UNet). Chỉ dùng cho mục đích tham khảo.
+            với phân đoạn pixel-level. 
           </p>
-        </div>
+        </div> */}
       </CardContent>
     </Card>
   );
