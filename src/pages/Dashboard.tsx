@@ -552,7 +552,7 @@ const Dashboard = () => {
                     {!previewUrl && sampleImages.length > 0 && (
                       <div className="mt-4 p-4 bg-muted/50 rounded-lg">
                         <p className="text-sm text-muted-foreground mb-2">
-                          💡 Tải lên ảnh X-Ray để bắt đầu phân tích bằng AI
+                          💡 Tải lên ảnh X-Ray
                         </p>
                       </div>
                     )}
