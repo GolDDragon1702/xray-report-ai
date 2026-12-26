@@ -1,37 +1,11 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Flame,
-  Eye,
-  EyeOff,
-  RotateCcw,
-  Layers,
-  Info,
-  AlertTriangle,
-  Loader2,
-  Heart,
-  Wind,
-  Stethoscope,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
-
-export interface GradCAMResult {
-  description: string;
-  classification: {
-    label: string | null;
-    confidences: { label: string; confidence: number }[] | null;
-  } | null;
-  heatmaps: {
-    heartLungs: string | null;
-    pneumonia: string | null;
-    pneumothorax: string | null;
-  };
-}
+import { Eye, EyeOff, Flame, Heart, Layers, Loader2, RotateCcw, Stethoscope, Wind, ZoomIn } from "lucide-react";
+import type { GradCAMResult, HeatmapType } from "@/types/xray";
 
 interface GradCAMViewerProps {
   imageUrl: string;
@@ -39,8 +13,6 @@ interface GradCAMViewerProps {
   isLoading?: boolean;
   onRequestAnalysis?: () => void;
 }
-
-type HeatmapType = 'heartLungs' | 'pneumonia' | 'pneumothorax';
 
 const heatmapConfig: Record<HeatmapType, { label: string; icon: typeof Heart; description: string }> = {
   heartLungs: {
@@ -113,10 +85,6 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
       </Card>
     );
   }
-
-  const currentHeatmapUrl = gradcamResult?.heatmaps[activeHeatmap];
-  const config = heatmapConfig[activeHeatmap];
-  const Icon = config.icon;
 
   return (
     <Card className="bg-card/50 border-border/50">
@@ -237,56 +205,6 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
             </TabsContent>
           ))}
         </Tabs>
-
-        {/* Classification results */}
-        {/* {gradcamResult?.classification && (
-          <div className="p-4 rounded-lg border border-border bg-muted/30">
-            <h4 className="font-medium text-sm mb-2 flex items-center gap-2">
-              <Stethoscope className="w-4 h-4 text-primary" />
-              Kết quả phân loại
-            </h4>
-            {gradcamResult.classification.label && (
-              <p className="text-sm mb-2">
-                <span className="text-muted-foreground">Nhãn: </span>
-                <span className="font-semibold">{gradcamResult.classification.label}</span>
-              </p>
-            )}
-            {gradcamResult.classification.confidences && (
-              <div className="space-y-1.5">
-                {gradcamResult.classification.confidences.map((c, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground w-24 truncate">{c.label}</span>
-                    <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-primary transition-all"
-                        style={{ width: `${(c.confidence * 100)}%` }}
-                      />
-                    </div>
-                    <span className="text-xs font-medium w-12 text-right">
-                      {(c.confidence * 100).toFixed(1)}%
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )} */}
-
-        {/* Description from model */}
-        {/* {gradcamResult?.description && (
-          <div className="p-3 rounded-lg border border-border bg-muted/20">
-            <p className="text-xs text-muted-foreground whitespace-pre-wrap">{gradcamResult.description}</p>
-          </div>
-        )} */}
-
-        {/* Disclaimer */}
-        {/* <div className="flex items-start gap-2 p-3 rounded-lg bg-primary/5 border border-primary/20">
-          <Info className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
-          <p className="text-xs text-muted-foreground">
-            <strong className="text-primary">Heatmap thực tế:</strong> Bản đồ nhiệt được tạo từ model Deep Learning (CNN) 
-            với phân đoạn pixel-level. 
-          </p>
-        </div> */}
       </CardContent>
     </Card>
   );

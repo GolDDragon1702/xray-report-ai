@@ -1,73 +1,34 @@
-# Welcome to your Lovable project
+# MedXRay AI
 
-## Project info
+Ứng dụng web hỗ trợ bác sĩ đọc phim X-quang: tạo báo cáo nháp có cấu trúc, hiển thị vùng phân đoạn, đồ thị kiểu RadGraph và chấm điểm báo cáo. Đây là công cụ nghiên cứu, không thay thế chẩn đoán của bác sĩ.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## Kiến trúc
 
-## How can I edit this code?
+| Phần | Vị trí | Việc làm |
+| --- | --- | --- |
+| Giao diện | `src/` | React, TypeScript, Vite, shadcn-ui, Tailwind |
+| Edge function | `supabase/functions/` | Deno, chạy trên Supabase |
+| `analyze-xray` | | Đọc phim bằng mô hình đa phương thức, trả về checklist 13 mục và báo cáo |
+| `gradcam-xray` | | Lấy ảnh phân đoạn từ Hugging Face Space `ianpan/chest-x-ray-ai` |
+| `chat-analysis` | | Hỏi đáp về báo cáo |
+| `radgraph-evaluate` | | LLM trích xuất entity và relation, code tính precision, recall và F1 |
 
-There are several ways of editing your application.
+Repo không chứa mô hình tự huấn luyện. Phần đọc phim gọi mô hình qua Lovable AI Gateway.
 
-**Use Lovable**
+## Cấu hình edge function
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+| Secret | Bắt buộc | Ý nghĩa |
+| --- | --- | --- |
+| `LOVABLE_API_KEY` | Có | Khóa của Lovable AI Gateway |
+| `AI_MODEL` | Không | Mô hình dùng cho mọi function. Mặc định `google/gemini-3.8-flash` |
 
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
+## Phát triển
 
 ```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+npm install
+npm run dev        # http://localhost:8080
+npm run typecheck
+npm run lint
+npm test
+npm run build
 ```
-
-**Edit a file directly in GitHub**
-
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
-
-**Use GitHub Codespaces**
-
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)

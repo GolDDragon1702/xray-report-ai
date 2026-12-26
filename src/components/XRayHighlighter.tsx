@@ -1,225 +1,35 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, CheckCircle, Info, Layers, RotateCcw, Target, ZoomIn, ZoomOut } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { 
-  Eye, 
-  EyeOff, 
-  ZoomIn, 
-  ZoomOut, 
-  RotateCcw,
-  Crosshair,
-  AlertTriangle,
-  CheckCircle,
-  Info,
-  Layers,
-  Target
-} from "lucide-react";
-
-// Anatomical region mapping to approximate positions on chest X-Ray
-// Positions are in percentage (0-100) relative to image dimensions
-const anatomicalRegions: Record<string, { x: number; y: number; width: number; height: number; description: string }> = {
-  // Lungs
-  'phổi phải': { x: 15, y: 25, width: 30, height: 45, description: 'Phổi phải' },
-  'phổi trái': { x: 55, y: 25, width: 30, height: 45, description: 'Phổi trái' },
-  'phổi': { x: 15, y: 25, width: 70, height: 45, description: 'Cả hai phổi' },
-  'lung': { x: 15, y: 25, width: 70, height: 45, description: 'Phổi' },
-  'phế': { x: 15, y: 25, width: 70, height: 45, description: 'Phổi' },
-  
-  // Heart
-  'tim': { x: 35, y: 35, width: 25, height: 30, description: 'Tim' },
-  'bóng tim': { x: 35, y: 35, width: 25, height: 30, description: 'Bóng tim' },
-  'cardiac': { x: 35, y: 35, width: 25, height: 30, description: 'Tim' },
-  'heart': { x: 35, y: 35, width: 25, height: 30, description: 'Tim' },
-  
-  // Mediastinum
-  'trung thất': { x: 40, y: 20, width: 20, height: 50, description: 'Trung thất' },
-  'mediastin': { x: 40, y: 20, width: 20, height: 50, description: 'Trung thất' },
-  
-  // Diaphragm
-  'hoành': { x: 15, y: 65, width: 70, height: 15, description: 'Cơ hoành' },
-  'vòm hoành': { x: 15, y: 65, width: 70, height: 15, description: 'Vòm hoành' },
-  'diaphragm': { x: 15, y: 65, width: 70, height: 15, description: 'Cơ hoành' },
-  
-  // Ribs
-  'xương sườn': { x: 10, y: 20, width: 80, height: 55, description: 'Xương sườn' },
-  'xương đòn': { x: 15, y: 8, width: 70, height: 10, description: 'Xương đòn' },
-  
-  // Costophrenic angles
-  'góc sườn hoành': { x: 10, y: 60, width: 80, height: 15, description: 'Góc sườn hoành' },
-  'góc sườn hoành phải': { x: 10, y: 60, width: 35, height: 15, description: 'Góc sườn hoành phải' },
-  'góc sườn hoành trái': { x: 55, y: 60, width: 35, height: 15, description: 'Góc sườn hoành trái' },
-  
-  // Hilum
-  'rốn phổi': { x: 35, y: 30, width: 30, height: 20, description: 'Rốn phổi' },
-  'hil': { x: 35, y: 30, width: 30, height: 20, description: 'Rốn phổi' },
-  
-  // Apex
-  'đỉnh phổi': { x: 20, y: 15, width: 60, height: 15, description: 'Đỉnh phổi' },
-  'apex': { x: 20, y: 15, width: 60, height: 15, description: 'Đỉnh phổi' },
-  
-  // Base
-  'đáy phổi': { x: 15, y: 55, width: 70, height: 15, description: 'Đáy phổi' },
-  'base': { x: 15, y: 55, width: 70, height: 15, description: 'Đáy phổi' },
-  
-  // Lobes
-  'thùy trên': { x: 15, y: 20, width: 70, height: 20, description: 'Thùy trên' },
-  'thùy giữa': { x: 15, y: 40, width: 70, height: 15, description: 'Thùy giữa' },
-  'thùy dưới': { x: 15, y: 55, width: 70, height: 20, description: 'Thùy dưới' },
-  
-  // Aorta
-  'động mạch chủ': { x: 40, y: 15, width: 15, height: 40, description: 'Động mạch chủ' },
-  'cung động mạch': { x: 35, y: 12, width: 25, height: 15, description: 'Cung động mạch chủ' },
-  'aort': { x: 40, y: 15, width: 15, height: 40, description: 'Động mạch chủ' },
-  
-  // Trachea
-  'khí quản': { x: 45, y: 5, width: 10, height: 20, description: 'Khí quản' },
-  'trachea': { x: 45, y: 5, width: 10, height: 20, description: 'Khí quản' },
-  
-  // Pleura
-  'màng phổi': { x: 10, y: 20, width: 80, height: 55, description: 'Màng phổi' },
-  'pleura': { x: 10, y: 20, width: 80, height: 55, description: 'Màng phổi' },
-  
-  // Spine
-  'cột sống': { x: 45, y: 10, width: 10, height: 70, description: 'Cột sống' },
-  'spine': { x: 45, y: 10, width: 10, height: 70, description: 'Cột sống' },
-};
-
-// Abnormality types and their severity colors
-const abnormalityColors: Record<string, { color: string; bgColor: string; label: string }> = {
-  severe: { color: '#ef4444', bgColor: 'rgba(239, 68, 68, 0.3)', label: 'Nghiêm trọng' },
-  moderate: { color: '#f97316', bgColor: 'rgba(249, 115, 22, 0.25)', label: 'Trung bình' },
-  mild: { color: '#eab308', bgColor: 'rgba(234, 179, 8, 0.2)', label: 'Nhẹ' },
-  normal: { color: '#22c55e', bgColor: 'rgba(34, 197, 94, 0.15)', label: 'Bình thường' },
-  unknown: { color: '#6366f1', bgColor: 'rgba(99, 102, 241, 0.2)', label: 'Cần đánh giá' },
-};
-
-interface HighlightRegion {
-  id: string;
-  region: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  severity: string;
-  finding: string;
-  confidence: number;
-}
+import { extractHighlightRegions, type HighlightRegion } from "@/lib/highlight-regions";
+import { SEVERITY_STYLES } from "@/lib/severity";
+import type { XRayReport } from "@/types/xray";
 
 interface XRayHighlighterProps {
   imageUrl: string;
-  analysisResult: {
-    findings: string | string[];
-    conclusion: string;
-    recommendation: string;
-    severity?: string;
-    anatomical_region?: string;
-  } | null;
+  report: XRayReport;
 }
 
-export function XRayHighlighter({ imageUrl, analysisResult }: XRayHighlighterProps) {
+export function XRayHighlighter({ imageUrl, report }: XRayHighlighterProps) {
   const [showHighlights, setShowHighlights] = useState(true);
   const [selectedRegion, setSelectedRegion] = useState<HighlightRegion | null>(null);
   const [zoom, setZoom] = useState(1);
   const [opacity, setOpacity] = useState(50);
   const [imageLoaded, setImageLoaded] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
 
-  // Extract highlight regions from analysis result
-  const highlightRegions = useMemo((): HighlightRegion[] => {
-    if (!analysisResult) return [];
-    
-    const regions: HighlightRegion[] = [];
-    const findingsText = Array.isArray(analysisResult.findings) 
-      ? analysisResult.findings.join('. ') 
-      : analysisResult.findings;
-    
-    const fullText = `${findingsText}. ${analysisResult.conclusion}`.toLowerCase();
-    
-    // Check for each anatomical region in the text
-    let regionId = 0;
-    const usedRegions = new Set<string>();
-    
-    Object.entries(anatomicalRegions).forEach(([keyword, regionData]) => {
-      if (fullText.includes(keyword.toLowerCase()) && !usedRegions.has(regionData.description)) {
-        usedRegions.add(regionData.description);
-        
-        // Determine severity based on context around the keyword
-        let severity = 'unknown';
-        const contextStart = Math.max(0, fullText.indexOf(keyword) - 50);
-        const contextEnd = Math.min(fullText.length, fullText.indexOf(keyword) + keyword.length + 50);
-        const context = fullText.slice(contextStart, contextEnd);
-        
-        // Check for negative/normal indicators
-        if (context.includes('không') || context.includes('bình thường') || context.includes('normal') || context.includes('trong giới hạn')) {
-          severity = 'normal';
-        } else if (context.includes('nặng') || context.includes('severe') || context.includes('nghiêm trọng')) {
-          severity = 'severe';
-        } else if (context.includes('trung bình') || context.includes('moderate') || context.includes('đáng kể')) {
-          severity = 'moderate';
-        } else if (context.includes('nhẹ') || context.includes('mild') || context.includes('ít')) {
-          severity = 'mild';
-        } else if (context.includes('thâm nhiễm') || context.includes('đông đặc') || context.includes('tràn') || 
-                   context.includes('u ') || context.includes('nốt') || context.includes('mờ') ||
-                   context.includes('bất thường') || context.includes('tổn thương')) {
-          // Has abnormal findings but severity not specified
-          severity = analysisResult.severity || 'moderate';
-        }
-        
-        // Find the relevant finding text
-        let findingText = '';
-        if (Array.isArray(analysisResult.findings)) {
-          const relevantFinding = analysisResult.findings.find(f => 
-            f.toLowerCase().includes(keyword.toLowerCase())
-          );
-          findingText = relevantFinding || '';
-        } else {
-          findingText = analysisResult.findings;
-        }
-        
-        regions.push({
-          id: `region-${regionId++}`,
-          region: regionData.description,
-          x: regionData.x,
-          y: regionData.y,
-          width: regionData.width,
-          height: regionData.height,
-          severity,
-          finding: findingText || `Phát hiện liên quan đến ${regionData.description}`,
-          confidence: 0.7 + Math.random() * 0.25,
-        });
-      }
-    });
-    
-    return regions;
-  }, [analysisResult]);
-
-  // Filter to show only abnormal regions (not normal)
-  const abnormalRegions = useMemo(() => {
-    return highlightRegions.filter(r => r.severity !== 'normal');
-  }, [highlightRegions]);
+  const highlightRegions = useMemo(() => extractHighlightRegions(report), [report]);
+  const abnormalRegions = highlightRegions.filter(r => r.severity !== 'normal');
 
   const handleReset = () => {
     setZoom(1);
     setOpacity(50);
     setSelectedRegion(null);
   };
-
-  if (!analysisResult) {
-    return (
-      <Card className="bg-card/50 border-border/50">
-        <CardContent className="flex items-center justify-center h-48 text-muted-foreground">
-          <div className="text-center">
-            <Crosshair className="w-12 h-12 mx-auto mb-2 opacity-50" />
-            <p>Chưa có kết quả phân tích để highlight</p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
 
   return (
     <Card className="bg-card/50 border-border/50">
@@ -231,7 +41,7 @@ export function XRayHighlighter({ imageUrl, analysisResult }: XRayHighlighterPro
               Highlight Vùng Bất Thường
             </CardTitle>
             <CardDescription>
-              Xác định và đánh dấu vị trí các bất thường trên X-Ray
+              Vùng giải phẫu được nhắc trong báo cáo. Vị trí mang tính minh họa, không đo trên ảnh.
             </CardDescription>
           </div>
           <div className="flex items-center gap-3">
@@ -285,7 +95,7 @@ export function XRayHighlighter({ imageUrl, analysisResult }: XRayHighlighterPro
           
           {/* Legend */}
           <div className="flex flex-wrap items-center gap-2 ml-auto">
-            {Object.entries(abnormalityColors).map(([key, { color, label }]) => (
+            {Object.entries(SEVERITY_STYLES).map(([key, { color, label }]) => (
               <div key={key} className="flex items-center gap-1">
                 <div 
                   className="w-3 h-3 rounded-sm border"
@@ -299,7 +109,6 @@ export function XRayHighlighter({ imageUrl, analysisResult }: XRayHighlighterPro
         
         {/* Image with Highlights */}
         <div 
-          ref={containerRef}
           className="relative overflow-auto rounded-lg border border-border bg-foreground/5"
           style={{ maxHeight: '500px' }}
         >
@@ -321,7 +130,7 @@ export function XRayHighlighter({ imageUrl, analysisResult }: XRayHighlighterPro
             
             {/* Highlight Overlays */}
             {showHighlights && imageLoaded && highlightRegions.map((region) => {
-              const colorConfig = abnormalityColors[region.severity] || abnormalityColors.unknown;
+              const colorConfig = SEVERITY_STYLES[region.severity];
               const isSelected = selectedRegion?.id === region.id;
               const isNormal = region.severity === 'normal';
               
@@ -336,7 +145,7 @@ export function XRayHighlighter({ imageUrl, analysisResult }: XRayHighlighterPro
                     top: `${region.y}%`,
                     width: `${region.width}%`,
                     height: `${region.height}%`,
-                    backgroundColor: colorConfig.bgColor,
+                    backgroundColor: colorConfig.overlayColor,
                     border: `2px ${isNormal ? 'dashed' : 'solid'} ${colorConfig.color}`,
                     opacity: opacity / 100,
                     borderRadius: '8px',
@@ -352,7 +161,7 @@ export function XRayHighlighter({ imageUrl, analysisResult }: XRayHighlighterPro
                       opacity: 1 / (opacity / 100), // Counter the parent opacity
                     }}
                   >
-                    {region.region}
+                    {region.description}
                   </div>
                   
                   {/* Severity Icon */}
@@ -378,19 +187,15 @@ export function XRayHighlighter({ imageUrl, analysisResult }: XRayHighlighterPro
                 <div className="flex items-center gap-2 mb-2">
                   <Badge 
                     className="text-white"
-                    style={{ backgroundColor: abnormalityColors[selectedRegion.severity]?.color }}
+                    style={{ backgroundColor: SEVERITY_STYLES[selectedRegion.severity].color }}
                   >
-                    {abnormalityColors[selectedRegion.severity]?.label}
+                    {SEVERITY_STYLES[selectedRegion.severity].label}
                   </Badge>
-                  <span className="font-medium">{selectedRegion.region}</span>
+                  <span className="font-medium">{selectedRegion.description}</span>
                 </div>
                 <p className="text-sm text-muted-foreground mb-2">
                   {selectedRegion.finding}
                 </p>
-                <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                  <span>Độ tin cậy: {Math.round(selectedRegion.confidence * 100)}%</span>
-                  <span>Vị trí: ({selectedRegion.x}%, {selectedRegion.y}%)</span>
-                </div>
               </div>
               <Button 
                 variant="ghost" 
@@ -431,19 +236,19 @@ export function XRayHighlighter({ imageUrl, analysisResult }: XRayHighlighterPro
                       <div className="flex items-center gap-2">
                         <div 
                           className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: abnormalityColors[region.severity]?.color }}
+                          style={{ backgroundColor: SEVERITY_STYLES[region.severity].color }}
                         />
-                        <span className="text-sm font-medium">{region.region}</span>
+                        <span className="text-sm font-medium">{region.description}</span>
                       </div>
                       <Badge 
                         variant="outline"
                         className="text-xs"
                         style={{ 
-                          borderColor: abnormalityColors[region.severity]?.color,
-                          color: abnormalityColors[region.severity]?.color
+                          borderColor: SEVERITY_STYLES[region.severity].color,
+                          color: SEVERITY_STYLES[region.severity].color
                         }}
                       >
-                        {abnormalityColors[region.severity]?.label}
+                        {SEVERITY_STYLES[region.severity].label}
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1 line-clamp-1">

@@ -3,35 +3,27 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card } from '@/components/ui/card';
-import { Send, Bot, User, Loader2, MessageSquare, X, Download, FileText } from 'lucide-react';
+import { Send, Bot, User, Loader2, MessageSquare, X, Download } from 'lucide-react';
 import { toast } from 'sonner';
-
-interface Message {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-interface AnalysisResult {
-  findings?: string | string[];
-  conclusion?: string;
-  recommendation?: string;
-  severity?: string;
-}
+import { type ChatMessage, readChatStream } from '@/lib/chat-stream';
+import { downloadTextFile } from '@/lib/files';
+import type { XRayReport } from '@/types/xray';
 
 interface AnalysisChatbotProps {
-  analysisResult: AnalysisResult | null;
-  patientId: string;
-  onExportCustom?: (content: string) => void;
+  report: XRayReport | null;
 }
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-analysis`;
 
-export const AnalysisChatbot: React.FC<AnalysisChatbotProps> = ({
-  analysisResult,
-  patientId,
-  onExportCustom,
-}) => {
-  const [messages, setMessages] = useState<Message[]>([]);
+const SUGGESTED_QUESTIONS = [
+  'Giải thích chi tiết các phát hiện',
+  'Đề xuất xét nghiệm bổ sung',
+  'Viết báo cáo ngắn gọn cho bệnh nhân',
+  'Định dạng báo cáo chuyên nghiệp',
+];
+
+export const AnalysisChatbot: React.FC<AnalysisChatbotProps> = ({ report }) => {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -51,7 +43,7 @@ export const AnalysisChatbot: React.FC<AnalysisChatbotProps> = ({
   }, [isOpen]);
 
   const streamChat = async (userMessage: string) => {
-    const newMessages: Message[] = [...messages, { role: 'user', content: userMessage }];
+    const newMessages: ChatMessage[] = [...messages, { role: 'user', content: userMessage }];
     setMessages(newMessages);
     setIsLoading(true);
 
@@ -63,11 +55,11 @@ export const AnalysisChatbot: React.FC<AnalysisChatbotProps> = ({
           Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
         },
         body: JSON.stringify({
-          messages: newMessages.map(m => ({ role: m.role, content: m.content })),
+          messages: newMessages,
           analysisContext: {
-            patientId,
+            patientId: report?.patientId,
             date: new Date().toLocaleDateString('vi-VN'),
-            result: analysisResult,
+            result: report,
           },
         }),
       });
@@ -81,63 +73,11 @@ export const AnalysisChatbot: React.FC<AnalysisChatbotProps> = ({
         throw new Error('Không có phản hồi từ server');
       }
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let assistantContent = '';
-      let textBuffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        textBuffer += decoder.decode(value, { stream: true });
-
-        let newlineIndex: number;
-        while ((newlineIndex = textBuffer.indexOf('\n')) !== -1) {
-          let line = textBuffer.slice(0, newlineIndex);
-          textBuffer = textBuffer.slice(newlineIndex + 1);
-
-          if (line.endsWith('\r')) line = line.slice(0, -1);
-          if (line.startsWith(':') || line.trim() === '') continue;
-          if (!line.startsWith('data: ')) continue;
-
-          const jsonStr = line.slice(6).trim();
-          if (jsonStr === '[DONE]') break;
-
-          try {
-            const parsed = JSON.parse(jsonStr);
-            const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-            if (content) {
-              assistantContent += content;
-              setMessages([...newMessages, { role: 'assistant', content: assistantContent }]);
-            }
-          } catch {
-            textBuffer = line + '\n' + textBuffer;
-            break;
-          }
-        }
+      let reply = '';
+      for await (const delta of readChatStream(response.body)) {
+        reply += delta;
+        setMessages([...newMessages, { role: 'assistant', content: reply }]);
       }
-
-      // Handle remaining buffer
-      if (textBuffer.trim()) {
-        for (let raw of textBuffer.split('\n')) {
-          if (!raw) continue;
-          if (raw.endsWith('\r')) raw = raw.slice(0, -1);
-          if (raw.startsWith(':') || raw.trim() === '') continue;
-          if (!raw.startsWith('data: ')) continue;
-          const jsonStr = raw.slice(6).trim();
-          if (jsonStr === '[DONE]') continue;
-          try {
-            const parsed = JSON.parse(jsonStr);
-            const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-            if (content) {
-              assistantContent += content;
-              setMessages([...newMessages, { role: 'assistant', content: assistantContent }]);
-            }
-          } catch { /* ignore */ }
-        }
-      }
-
     } catch (error) {
       console.error('Chat error:', error);
       toast.error(error instanceof Error ? error.message : 'Lỗi kết nối');
@@ -163,18 +103,11 @@ export const AnalysisChatbot: React.FC<AnalysisChatbotProps> = ({
 
   const handleExportLastResponse = () => {
     const lastAssistantMessage = [...messages].reverse().find(m => m.role === 'assistant');
-    if (lastAssistantMessage && onExportCustom) {
-      onExportCustom(lastAssistantMessage.content);
+    if (lastAssistantMessage) {
+      downloadTextFile(lastAssistantMessage.content, `bao-cao-${report?.patientId || 'xray'}-${Date.now()}.txt`);
       toast.success('Đã xuất nội dung báo cáo');
     }
   };
-
-  const suggestedQuestions = [
-    'Giải thích chi tiết các phát hiện',
-    'Đề xuất xét nghiệm bổ sung',
-    'Viết báo cáo ngắn gọn cho bệnh nhân',
-    'Định dạng báo cáo chuyên nghiệp',
-  ];
 
   if (!isOpen) {
     return (
@@ -224,16 +157,16 @@ export const AnalysisChatbot: React.FC<AnalysisChatbotProps> = ({
         {messages.length === 0 ? (
           <div className="space-y-4">
             <div className="text-center text-muted-foreground text-sm">
-              {analysisResult ? (
+              {report ? (
                 <p>Hỏi tôi về kết quả phân tích hoặc yêu cầu định dạng báo cáo.</p>
               ) : (
                 <p>Chưa có kết quả phân tích. Vui lòng phân tích ảnh X-quang trước.</p>
               )}
             </div>
-            {analysisResult && (
+            {report && (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground text-center">Gợi ý câu hỏi:</p>
-                {suggestedQuestions.map((q, i) => (
+                {SUGGESTED_QUESTIONS.map((q, i) => (
                   <Button
                     key={i}
                     variant="outline"
@@ -301,12 +234,12 @@ export const AnalysisChatbot: React.FC<AnalysisChatbotProps> = ({
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Nhập câu hỏi..."
-            disabled={isLoading || !analysisResult}
+            disabled={isLoading || !report}
             className="flex-1"
           />
           <Button
             onClick={handleSend}
-            disabled={!input.trim() || isLoading || !analysisResult}
+            disabled={!input.trim() || isLoading || !report}
             size="icon"
           >
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

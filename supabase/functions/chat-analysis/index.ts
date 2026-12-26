@@ -1,90 +1,58 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { type ChatMessage, streamChat } from "../_shared/ai-gateway.ts";
+import { createHandler, eventStreamResponse, HttpError } from "../_shared/http.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+interface AnalysisContext {
+  patientId?: string;
+  date?: string;
+  result?: unknown;
+}
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
-  try {
-    const { messages, analysisContext } = await req.json();
-    
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      throw new Error("LOVABLE_API_KEY is not configured");
-    }
-
-    const systemPrompt = `Bạn là trợ lý AI chuyên về phân tích hình ảnh X-quang y tế. Bạn đang hỗ trợ bác sĩ với kết quả phân tích X-quang.
-
-${analysisContext ? `
-THÔNG TIN PHÂN TÍCH HIỆN TẠI:
-- Mã bệnh nhân: ${analysisContext.patientId || 'Chưa có'}
-- Ngày phân tích: ${analysisContext.date || new Date().toLocaleDateString('vi-VN')}
+function describeContext(context?: AnalysisContext): string {
+  if (!context) return "Chưa có kết quả phân tích nào.";
+  return `THÔNG TIN PHÂN TÍCH HIỆN TẠI:
+- Mã bệnh nhân: ${context.patientId || "Chưa có"}
+- Ngày phân tích: ${context.date || new Date().toLocaleDateString("vi-VN")}
 
 KẾT QUẢ PHÂN TÍCH:
-${JSON.stringify(analysisContext.result, null, 2)}
-` : 'Chưa có kết quả phân tích nào.'}
+${JSON.stringify(context.result, null, 2)}`;
+}
+
+const buildSystemPrompt = (context?: AnalysisContext): string =>
+  `Bạn là trợ lý AI chuyên về phân tích hình ảnh X-quang y tế. Bạn đang hỗ trợ bác sĩ với kết quả phân tích X-quang.
+
+${describeContext(context)}
 
 NHIỆM VỤ CỦA BẠN:
 1. Trả lời các câu hỏi của bác sĩ về kết quả phân tích
 2. Giải thích chi tiết các phát hiện nếu được yêu cầu
 3. Đề xuất các bước tiếp theo hoặc xét nghiệm bổ sung nếu cần
 4. Hỗ trợ định dạng báo cáo theo yêu cầu của bác sĩ
-5. Cung cấp thông tin y khoa chính xác và chuyên nghiệp
+
+GIỚI HẠN:
+- Bạn chỉ có kết quả phân tích ở trên, không xem được ảnh. Không thêm phát hiện mới ngoài kết quả này.
+- Nếu câu hỏi cần xem lại ảnh hoặc cần thông tin chưa có, hãy nói rõ điều đó.
+- Phân biệt kết quả phân tích với kiến thức y khoa chung.
 
 Khi bác sĩ yêu cầu xuất báo cáo theo định dạng cụ thể, hãy cung cấp nội dung đã được định dạng phù hợp.
 
 Luôn trả lời bằng tiếng Việt, chuyên nghiệp và dễ hiểu.`;
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...messages,
-        ],
-        stream: true,
-      }),
-    });
+/** Keeps only user and assistant turns, so a caller cannot add system messages. */
+function parseMessages(raw: unknown): ChatMessage[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string")
+    .map(({ role, content }) => ({ role, content }));
+}
 
-    if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Quá nhiều yêu cầu, vui lòng thử lại sau." }), {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "Cần nạp thêm credits để tiếp tục sử dụng." }), {
-          status: 402,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      const errorText = await response.text();
-      console.error("AI gateway error:", response.status, errorText);
-      return new Response(JSON.stringify({ error: "Lỗi kết nối AI" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+Deno.serve(createHandler("chat-analysis", async ({ messages, analysisContext }) => {
+  const history = parseMessages(messages);
+  if (history.length === 0) throw new HttpError(400, "Vui lòng nhập câu hỏi");
 
-    return new Response(response.body, {
-      headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
-    });
-  } catch (error) {
-    console.error("Chat analysis error:", error);
-    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
-});
+  return eventStreamResponse(
+    await streamChat([
+      { role: "system", content: buildSystemPrompt(analysisContext as AnalysisContext | undefined) },
+      ...history,
+    ]),
+  );
+}));
