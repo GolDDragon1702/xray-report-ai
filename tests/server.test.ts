@@ -66,13 +66,30 @@ describe("generateStructured", () => {
       .mockResolvedValueOnce(reply("{broken"))
       .mockResolvedValueOnce(reply(JSON.stringify(modelOutput())));
     vi.stubGlobal("fetch", fetchMock);
-    expect((await generateStructured([], REPORT_SCHEMA, parseXRayAnalysis)).severity).toBe("normal");
+    expect((await generateStructured([], REPORT_SCHEMA, parseXRayAnalysis)).value.severity).toBe("normal");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("fails instead of inventing a report", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => reply("{broken")));
     await expect(generateStructured([], REPORT_SCHEMA, parseXRayAnalysis)).rejects.toMatchObject({ status: 502 });
+  });
+
+  it("moves to the next model when one is overloaded", async () => {
+    vi.stubEnv("AI_MODEL", "busy, free");
+    const fetchMock = vi.fn(async (_url: string, init: { body: string }) =>
+      JSON.parse(init.body).model === "busy"
+        ? new Response("", { status: 503 })
+        : reply(JSON.stringify(modelOutput())));
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await generateStructured([], REPORT_SCHEMA, parseXRayAnalysis)).model).toBe("free");
+  });
+
+  it("does not try other models when the key is rejected", async () => {
+    const fetchMock = vi.fn(async () => new Response("", { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(generateStructured([], REPORT_SCHEMA, parseXRayAnalysis)).rejects.toMatchObject({ status: 502 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("passes the rate limit on", async () => {

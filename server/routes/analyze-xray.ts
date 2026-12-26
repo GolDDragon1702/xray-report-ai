@@ -9,7 +9,7 @@ export const analyzeXray: RouteHandler = async ({ imageBase64, patientId }) => {
   const imageUrl = imageBase64.startsWith("data:") ? imageBase64 : `data:image/png;base64,${imageBase64}`;
 
   // The patient ID is deliberately not sent to the model: it does not help the reading.
-  const analysis = await generateStructured(
+  const { value: analysis, model } = await generateStructured(
     [
       { role: "system", content: SYSTEM_PROMPT },
       {
@@ -32,6 +32,7 @@ export const analyzeXray: RouteHandler = async ({ imageBase64, patientId }) => {
     success: true,
     patientId: patientId || `BN-${Date.now()}`,
     date: new Date().toISOString(),
+    model,
     ...analysis,
   });
 };

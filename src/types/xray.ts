@@ -19,6 +19,8 @@ export interface XRayReport {
   anatomical_region?: string;
   technical_quality?: string;
   checklist: ChecklistItem[];
+  /** The model that wrote the report. */
+  model: string;
 }
 
 export type HeatmapType = "heartLungs" | "pneumonia" | "pneumothorax";

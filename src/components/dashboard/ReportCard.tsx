@@ -43,8 +43,8 @@ export const ReportCard = ({ report, onStartNew }: ReportCardProps) => {
           Báo cáo kết quả
         </CardTitle>
         <CardDescription>
-          {report 
-            ? "Kết quả phân tích từ AI" 
+          {report
+            ? `Kết quả phân tích từ AI (${report.model})`
             : "Báo cáo sẽ hiển thị sau khi phân tích"}
         </CardDescription>
       </CardHeader>
