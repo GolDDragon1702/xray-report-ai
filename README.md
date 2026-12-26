@@ -24,7 +24,7 @@ Repo không chứa mô hình tự huấn luyện, và ứng dụng không lưu b
 | Biến | Bắt buộc | Ý nghĩa |
 | --- | --- | --- |
 | `AI_API_KEY` | Có | Khóa API, lấy tại [Google AI Studio](https://aistudio.google.com/apikey) |
-| `AI_MODEL` | Không | Mặc định `gemini-3.8-flash` |
+| `AI_MODEL` | Không | Danh sách mô hình, cách nhau bằng dấu phẩy, thử lần lượt khi mô hình trước quá tải. Mặc định `gemini-helium,gemini-3.8-flash,gemini-4-hydrogen` |
 | `AI_BASE_URL` | Không | Đổi sang nhà cung cấp khác có API tương thích OpenAI. Mặc định là Gemini API |
 
 ## Chạy trên máy

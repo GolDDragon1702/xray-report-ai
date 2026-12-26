@@ -2,15 +2,18 @@ import { generateStructured } from "../llm.js";
 import { HttpError, jsonResponse, type RouteHandler } from "../http.js";
 import { EXTRACTION_PROMPT, EXTRACTION_SCHEMA, parseReportGraph, scoreGraphs } from "../radgraph.js";
 
-const extractGraph = (report: string) =>
-  generateStructured(
+async function extractGraph(report: string) {
+  const { value } = await generateStructured(
     [
       { role: "system", content: EXTRACTION_PROMPT },
       { role: "user", content: `REPORT:\n${report}` },
     ],
     EXTRACTION_SCHEMA,
     parseReportGraph,
+    { reasoning_effort: "low" },
   );
+  return value;
+}
 
 export const radgraphEvaluate: RouteHandler = async ({ generatedReport, groundTruth }) => {
   if (typeof generatedReport !== "string" || typeof groundTruth !== "string" || !generatedReport || !groundTruth) {
