@@ -24,8 +24,8 @@ export interface XRayReport {
 export type HeatmapType = "heartLungs" | "pneumonia" | "pneumothorax";
 
 export interface GradCAMResult {
-  /** Scores of the dedicated classifiers, from 0 to 1. Missing from older functions. */
-  scores?: { opacity: number | null; pneumothorax: number | null };
+  /** Scores of the dedicated classifiers, from 0 to 1. */
+  scores: { opacity: number | null; pneumothorax: number | null };
   heatmaps: Record<HeatmapType, string | null>;
 }
 

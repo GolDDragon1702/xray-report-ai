@@ -1,7 +1,7 @@
-import { dataUrlToBlob, fetchAsDataUrl, predict } from "../_shared/gradio.ts";
-import { createHandler, HttpError, jsonResponse } from "../_shared/http.ts";
+import { dataUrlToBlob, fetchAsDataUrl, predict } from "../gradio.js";
+import { HttpError, jsonResponse, type RouteHandler } from "../http.js";
 
-Deno.serve(createHandler("gradcam-xray", async ({ imageBase64 }) => {
+export const gradcamXray: RouteHandler = async ({ imageBase64 }) => {
   if (typeof imageBase64 !== "string" || !imageBase64) {
     throw new HttpError(400, "Vui lòng cung cấp hình ảnh X-Ray");
   }
@@ -19,4 +19,4 @@ Deno.serve(createHandler("gradcam-xray", async ({ imageBase64 }) => {
     },
     heatmaps: { heartLungs, pneumonia, pneumothorax },
   });
-}));
+};

@@ -178,19 +178,16 @@ export function GradCAMViewer({ imageUrl, gradcamResult, isLoading, onRequestAna
                     src={imageUrl}
                     alt="X-Ray Original"
                     className="block w-full h-auto"
-                    style={{
-                      objectFit: 'contain',
-                      opacity: showOverlay && gradcamResult?.heatmaps[key] ? 1 - (opacity / 200) : 1,
-                    }}
+                    style={{ objectFit: 'contain' }}
                   />
 
-                  {/* Heatmap overlay - same size as original */}
+                  {/* The heatmap already contains the film, so it fades in over the original without blending. */}
                   {showOverlay && gradcamResult?.heatmaps[key] && (
                     <img
                       src={gradcamResult.heatmaps[key]!}
                       alt={`Heatmap ${heatmapConfig[key].label}`}
                       className="absolute top-0 left-0 w-full h-full pointer-events-none"
-                      style={{ opacity: opacity / 100, mixBlendMode: 'screen', objectFit: 'contain' }}
+                      style={{ opacity: opacity / 100, objectFit: 'contain' }}
                     />
                   )}
 

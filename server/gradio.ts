@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { HttpError } from "./http.ts";
+import { HttpError } from "./http.js";
 
 const SPACE_URL = "https://ianpan-chest-x-ray-ai.hf.space";
 const API_URL = `${SPACE_URL}/gradio_api`;

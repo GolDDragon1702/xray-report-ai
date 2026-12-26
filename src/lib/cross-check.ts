@@ -14,7 +14,7 @@ const LABELS = { opacity: "đám mờ phổi", pneumothorax: "tràn khí màng p
 /** Findings that the dedicated classifiers flag but the report rules out. */
 export function findMissedFindings(report: XRayReport, scores: GradCAMResult["scores"]): string[] {
   return (["opacity", "pneumothorax"] as const).flatMap((finding) => {
-    const score = scores?.[finding] ?? 0;
+    const score = scores[finding] ?? 0;
     const items = report.checklist.filter((item) => EXPLAINED_BY[finding].includes(item.key));
     const ruledOut = items.length > 0 && items.every((item) => item.status === "absent");
     return score >= SCORE_THRESHOLD && ruledOut ? [`${LABELS[finding]} (điểm ${score.toFixed(2)})`] : [];

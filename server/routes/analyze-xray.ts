@@ -1,8 +1,8 @@
-import { generateStructured } from "../_shared/ai-gateway.ts";
-import { createHandler, HttpError, jsonResponse } from "../_shared/http.ts";
-import { parseXRayAnalysis, REPORT_TOOL, SYSTEM_PROMPT } from "../_shared/xray-report.ts";
+import { generateStructured } from "../llm.js";
+import { HttpError, jsonResponse, type RouteHandler } from "../http.js";
+import { parseXRayAnalysis, REPORT_SCHEMA, SYSTEM_PROMPT } from "../xray-report.js";
 
-Deno.serve(createHandler("analyze-xray", async ({ imageBase64, patientId }) => {
+export const analyzeXray: RouteHandler = async ({ imageBase64, patientId }) => {
   if (typeof imageBase64 !== "string" || !imageBase64) {
     throw new HttpError(400, "Vui lòng cung cấp hình ảnh X-Ray");
   }
@@ -20,7 +20,7 @@ Deno.serve(createHandler("analyze-xray", async ({ imageBase64, patientId }) => {
         ],
       },
     ],
-    REPORT_TOOL,
+    REPORT_SCHEMA,
     parseXRayAnalysis,
   );
 
@@ -34,4 +34,4 @@ Deno.serve(createHandler("analyze-xray", async ({ imageBase64, patientId }) => {
     date: new Date().toISOString(),
     ...analysis,
   });
-}));
+};

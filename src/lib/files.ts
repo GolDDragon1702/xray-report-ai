@@ -1,6 +1,8 @@
 /** Longest edge sent to the models. Larger films only cost upload time. */
 const MAX_IMAGE_EDGE = 2048;
 const JPEG_QUALITY = 0.92;
+/** Base64 adds a third, and hosts such as Vercel reject request bodies over 4.5 MB. */
+const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 
 export function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -11,12 +13,12 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-/** Encodes an image for upload, scaling it down only when it exceeds MAX_IMAGE_EDGE. */
+/** Encodes an image for upload, re-encoding it only when it is too large. */
 export async function prepareImage(file: Blob): Promise<string> {
   const bitmap = await createImageBitmap(file);
   try {
-    const scale = MAX_IMAGE_EDGE / Math.max(bitmap.width, bitmap.height);
-    if (scale >= 1) return await blobToDataUrl(file);
+    const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size <= MAX_UPLOAD_BYTES) return await blobToDataUrl(file);
 
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);

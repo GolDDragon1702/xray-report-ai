@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { extractStructuredOutput, generateStructured } from "../supabase/functions/_shared/ai-gateway.ts";
-import { bytesToBase64, dataUrlToBlob, parseGradioEvents, parsePrediction } from "../supabase/functions/_shared/gradio.ts";
-import { createHandler, HttpError, jsonResponse } from "../supabase/functions/_shared/http.ts";
-import { compareKeys, parseReportGraph, type ReportGraph, scoreGraphs } from "../supabase/functions/_shared/radgraph.ts";
-import { CHECKLIST_LABELS, parseXRayAnalysis, REPORT_TOOL } from "../supabase/functions/_shared/xray-report.ts";
+import app from "../server/app";
+import { extractJson, generateStructured } from "../server/llm";
+import { bytesToBase64, dataUrlToBlob, parseGradioEvents, parsePrediction } from "../server/gradio";
+import { handleJson, HttpError, jsonResponse } from "../server/http";
+import { compareKeys, parseReportGraph, type ReportGraph, scoreGraphs } from "../server/radgraph";
+import { CHECKLIST_LABELS, parseXRayAnalysis, REPORT_SCHEMA } from "../server/xray-report";
 
 const modelOutput = (statuses: Record<string, string> = {}, overrides = {}) => ({
   image_type: "chest_xray",
@@ -48,13 +49,14 @@ describe("parseXRayAnalysis", () => {
 
 describe("generateStructured", () => {
   const reply = (args: string) =>
-    new Response(JSON.stringify({ choices: [{ message: { tool_calls: [{ function: { arguments: args } }] } }] }));
+    new Response(JSON.stringify({ choices: [{ message: { content: args } }] }));
 
   beforeEach(() => {
-    vi.stubGlobal("Deno", { env: { get: (name: string) => (name === "LOVABLE_API_KEY" ? "test" : undefined) } });
+    vi.stubEnv("AI_API_KEY", "test");
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -64,22 +66,22 @@ describe("generateStructured", () => {
       .mockResolvedValueOnce(reply("{broken"))
       .mockResolvedValueOnce(reply(JSON.stringify(modelOutput())));
     vi.stubGlobal("fetch", fetchMock);
-    expect((await generateStructured([], REPORT_TOOL, parseXRayAnalysis)).severity).toBe("normal");
+    expect((await generateStructured([], REPORT_SCHEMA, parseXRayAnalysis)).severity).toBe("normal");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("fails instead of inventing a report", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => reply("{broken")));
-    await expect(generateStructured([], REPORT_TOOL, parseXRayAnalysis)).rejects.toMatchObject({ status: 502 });
+    await expect(generateStructured([], REPORT_SCHEMA, parseXRayAnalysis)).rejects.toMatchObject({ status: 502 });
   });
 
   it("passes the rate limit on", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 429 })));
-    await expect(generateStructured([], REPORT_TOOL, parseXRayAnalysis)).rejects.toMatchObject({ status: 429 });
+    await expect(generateStructured([], REPORT_SCHEMA, parseXRayAnalysis)).rejects.toMatchObject({ status: 429 });
   });
 
-  it("reads JSON from plain text when the model ignores the tool", () => {
-    expect(extractStructuredOutput({ choices: [{ message: { content: '```json\n{"a":1}\n```' } }] })).toEqual({ a: 1 });
+  it("reads JSON from plain text inside a Markdown fence", () => {
+    expect(extractJson({ choices: [{ message: { content: '```json\n{"a":1}\n```' } }] })).toEqual({ a: 1 });
   });
 });
 
@@ -139,17 +141,23 @@ describe("gradio", () => {
   });
 });
 
-describe("createHandler", () => {
+describe("handleJson", () => {
   const post = (body: string) => new Request("http://localhost", { method: "POST", body });
 
   it("shows HttpError messages and hides the others", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const failWith = (error: Error) => createHandler("test", async () => { throw error; })(post("{}"));
+    const failWith = (error: Error) => handleJson(post("{}"), async () => { throw error; });
     const known = await failWith(new HttpError(422, "Ảnh sai"));
     expect([known.status, await known.json()]).toEqual([422, { error: "Ảnh sai" }]);
     const unknown = await failWith(new Error("secret detail"));
     expect(unknown.status).toBe(500);
     expect(await unknown.text()).not.toContain("secret");
-    expect((await createHandler("test", async () => jsonResponse({}))(post("nope"))).status).toBe(400);
+    expect((await handleJson(post("nope"), async () => jsonResponse({}))).status).toBe(400);
   });
+});
+
+it("routes by path and only accepts POST", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect((await app.fetch(new Request("http://localhost/api/nope", { method: "POST" }))).status).toBe(404);
+  expect((await app.fetch(new Request("http://localhost/api/analyze-xray"))).status).toBe(405);
 });

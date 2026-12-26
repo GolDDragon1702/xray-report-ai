@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { toast } from "@/hooks/use-toast";
 import { prepareImage } from "@/lib/files";
-import { analyzeXRay, requestGradCAM, saveReport } from "@/services/xray-api";
+import { analyzeXRay, requestGradCAM } from "@/services/xray-api";
 import type { GradCAMResult, XRayReport } from "@/types/xray";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -82,10 +82,6 @@ export function useXRayAnalysis() {
 
       setReport(result);
       toast({ title: "Phân tích hoàn tất!", description: "Báo cáo đã sẵn sàng." });
-      saveReport(result).catch((error) => {
-        console.error("Save error:", error);
-        showError("Chưa lưu được báo cáo", "Kết quả vẫn hiển thị nhưng chưa được lưu vào hệ thống.");
-      });
     } catch (error) {
       console.error("Analysis error:", error);
       if (id === filmId.current) {

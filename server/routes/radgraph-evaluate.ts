@@ -1,6 +1,6 @@
-import { generateStructured } from "../_shared/ai-gateway.ts";
-import { createHandler, HttpError, jsonResponse } from "../_shared/http.ts";
-import { EXTRACTION_PROMPT, EXTRACTION_TOOL, parseReportGraph, scoreGraphs } from "../_shared/radgraph.ts";
+import { generateStructured } from "../llm.js";
+import { HttpError, jsonResponse, type RouteHandler } from "../http.js";
+import { EXTRACTION_PROMPT, EXTRACTION_SCHEMA, parseReportGraph, scoreGraphs } from "../radgraph.js";
 
 const extractGraph = (report: string) =>
   generateStructured(
@@ -8,11 +8,11 @@ const extractGraph = (report: string) =>
       { role: "system", content: EXTRACTION_PROMPT },
       { role: "user", content: `REPORT:\n${report}` },
     ],
-    EXTRACTION_TOOL,
+    EXTRACTION_SCHEMA,
     parseReportGraph,
   );
 
-Deno.serve(createHandler("radgraph-evaluate", async ({ generatedReport, groundTruth }) => {
+export const radgraphEvaluate: RouteHandler = async ({ generatedReport, groundTruth }) => {
   if (typeof generatedReport !== "string" || typeof groundTruth !== "string" || !generatedReport || !groundTruth) {
     throw new HttpError(400, "Cần cung cấp báo cáo sinh ra và ground truth");
   }
@@ -31,4 +31,4 @@ Deno.serve(createHandler("radgraph-evaluate", async ({ generatedReport, groundTr
     ground_truth_entities: reference.entities,
     ...scoreGraphs(generated, reference),
   });
-}));
+};

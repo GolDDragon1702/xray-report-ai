@@ -7,13 +7,12 @@ import { Send, Bot, User, Loader2, MessageSquare, X, Download } from 'lucide-rea
 import { toast } from 'sonner';
 import { type ChatMessage, readChatStream } from '@/lib/chat-stream';
 import { downloadTextFile } from '@/lib/files';
+import { askAboutReport } from '@/services/xray-api';
 import type { XRayReport } from '@/types/xray';
 
 interface AnalysisChatbotProps {
   report: XRayReport | null;
 }
-
-const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-analysis`;
 
 const SUGGESTED_QUESTIONS = [
   'Giải thích chi tiết các phát hiện',
@@ -48,33 +47,8 @@ export const AnalysisChatbot: React.FC<AnalysisChatbotProps> = ({ report }) => {
     setIsLoading(true);
 
     try {
-      const response = await fetch(CHAT_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-        },
-        body: JSON.stringify({
-          messages: newMessages,
-          analysisContext: {
-            patientId: report?.patientId,
-            date: new Date().toLocaleDateString('vi-VN'),
-            result: report,
-          },
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Không thể kết nối với AI');
-      }
-
-      if (!response.body) {
-        throw new Error('Không có phản hồi từ server');
-      }
-
       let reply = '';
-      for await (const delta of readChatStream(response.body)) {
+      for await (const delta of readChatStream(await askAboutReport(newMessages, report))) {
         reply += delta;
         setMessages([...newMessages, { role: 'assistant', content: reply }]);
       }

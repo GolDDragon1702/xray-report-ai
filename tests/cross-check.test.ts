@@ -13,5 +13,4 @@ it("flags a high score only when the report rules the finding out", () => {
   expect(findMissedFindings(reportWith({ lung_opacity: "absent", pneumonia: "uncertain" }), scores)).toEqual([]);
   expect(findMissedFindings(reportWith({ pneumothorax: "absent" }), { opacity: null, pneumothorax: 0.2 })).toEqual([]);
   expect(findMissedFindings(reportWith({}), scores)).toEqual([]);
-  expect(findMissedFindings(reportWith({ pneumothorax: "absent" }), undefined)).toEqual([]);
 });

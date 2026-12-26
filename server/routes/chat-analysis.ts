@@ -1,5 +1,5 @@
-import { type ChatMessage, streamChat } from "../_shared/ai-gateway.ts";
-import { createHandler, eventStreamResponse, HttpError } from "../_shared/http.ts";
+import { type ChatMessage, streamChat } from "../llm.js";
+import { eventStreamResponse, HttpError, type RouteHandler } from "../http.js";
 
 interface AnalysisContext {
   patientId?: string;
@@ -45,7 +45,7 @@ function parseMessages(raw: unknown): ChatMessage[] {
     .map(({ role, content }) => ({ role, content }));
 }
 
-Deno.serve(createHandler("chat-analysis", async ({ messages, analysisContext }) => {
+export const chatAnalysis: RouteHandler = async ({ messages, analysisContext }) => {
   const history = parseMessages(messages);
   if (history.length === 0) throw new HttpError(400, "Vui lòng nhập câu hỏi");
 
@@ -55,4 +55,4 @@ Deno.serve(createHandler("chat-analysis", async ({ messages, analysisContext }) 
       ...history,
     ]),
   );
-}));
+};
